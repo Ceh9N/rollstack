@@ -3,8 +3,9 @@
 RollStack plans how to stack an order into roll containers (RCs) and guides
 the order picker through it, item by item.
 
-> Work in progress. This first phase contains the stacking engine and a demo
-> API. The picker's phone view and the manager's 3D view come next.
+> Work in progress. The stacking engine, picking rounds stored in PostgreSQL
+> and their API are done. The picker's phone view and the manager's 3D view
+> come next.
 
 ## Stacking rules
 
@@ -53,13 +54,51 @@ Returns the order, the load of each container and the stacking steps with
 positions in millimetres. `violations` lists broken rules and is empty for a
 valid plan.
 
+## Picking rounds
+
+A round is one generated order picked into 1 to 4 containers. The picker
+follows the plan step by step, bottom-up, and confirms each unit. Steps must
+be confirmed in order.
+
+When the picker marks a container as full, it is closed. Units already picked
+stay where they are, and the rest are planned again into the open containers.
+This makes a new **plan version**. Versions are append-only (the database
+rejects changes to them), so a manager can see the plan the picker was shown
+at any moment. A pick names the version it was made on: a phone that still
+shows an old plan gets a conflict instead of recording a unit in the wrong
+place. Units that fit in no open container are listed, never dropped.
+
+A round is completed when every unit with a place is picked. All its
+containers are closed then.
+
+Rounds store no picker identity. Orders are synthetic, so every round is
+flagged `simulated`.
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/rounds` `{"containers": 3, "seed": 7}` | Start a round. `seed` is optional. |
+| `GET /api/rounds` | Recent rounds, newest first |
+| `GET /api/rounds/{id}` | Round with its current plan and the next step |
+| `GET /api/rounds/{id}/versions/{version}` | An earlier plan version |
+| `POST /api/rounds/{id}/picks` `{"version": 1, "step": 4}` | Confirm a step |
+| `POST /api/rounds/{id}/containers/{number}/full` | Mark a container full and plan again |
+
+Errors are [problem details](https://www.rfc-editor.org/rfc/rfc9457) with a
+stable `code`, for example `NOT_NEXT_STEP` or `PLAN_CHANGED` (409) and
+`ROUND_NOT_FOUND` (404).
+
 ## Run locally
 
-Requires JDK 25. Maven comes with the project.
+Requires JDK 25 and Docker. Maven comes with the project.
 
 ```bash
-./mvnw spring-boot:run
+./mvnw spring-boot:test-run
 ```
+
+This starts a throwaway PostgreSQL in Docker and the app on port 8080. To use
+your own database, run `./mvnw spring-boot:run` with `SPRING_DATASOURCE_URL`,
+`SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` set. Flyway
+creates the tables on startup.
 
 ## Run on Kubernetes
 
@@ -71,7 +110,9 @@ Requires Docker, [kind](https://kind.sigs.k8s.io/) and kubectl.
 kubectl --context kind-portfolio -n rollstack port-forward service/rollstack 8081:80
 ```
 
-Then open http://localhost:8081/api/demo-plans?containers=2.
+Then open http://localhost:8081/api/demo-plans?containers=2. The script runs
+PostgreSQL as a StatefulSet and generates its password into a Kubernetes
+secret, so no password is stored in the repository.
 
 ## Tests
 
@@ -79,10 +120,16 @@ Then open http://localhost:8081/api/demo-plans?containers=2.
 ./mvnw test
 ```
 
+Tests need Docker: the database tests run against PostgreSQL 17 in
+[Testcontainers](https://testcontainers.com/), the same version as in
+Kubernetes.
+
 The engine tests generate orders for 1 to 4 containers with several seeds and
 check every plan against the rules. Other tests cover the weight limit,
 turning, fragile units, units that do not fit, the bottom-up sequence and
-planning again after a container is closed.
+planning again after a container is closed. The round tests cover picking
+in order, stale plan versions, marking containers full, units that fit
+nowhere, append-only history and two phones picking the same step at once.
 
 ## Project layout
 
@@ -90,7 +137,9 @@ planning again after a container is closed.
 src/main/java/dev/rollstack/
   packing/   Stacking engine, plan validator, synthetic catalogue, order generator.
              Plain Java with no Spring imports (a test enforces this).
+  round/     Picking rounds, plan versions and picks (PostgreSQL)
   config/    Container settings and Spring wiring
-  web/       Demo API
+  web/       Demo and rounds API
+src/main/resources/db/migration/   Flyway migrations
 k8s/         Kubernetes manifests and local-up.sh
 ```

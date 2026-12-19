@@ -20,6 +20,11 @@ record PlanResponse(
         List<String> violations) {
 
     record ContainerSpecView(int widthMm, int depthMm, int heightMm, int maxPayloadGrams, int minSupportPercent) {
+
+        static ContainerSpecView of(ContainerSpec spec) {
+            return new ContainerSpecView(spec.inner().width(), spec.inner().depth(), spec.inner().height(),
+                    spec.maxPayloadGrams(), spec.minSupportPercent());
+        }
     }
 
     record ContainerView(int number, int units, int loadGrams, int volumeFillPercent) {
@@ -44,8 +49,7 @@ record PlanResponse(
                     product.weightGrams(), product.fragile(), p.turned()));
         }
         return new PlanResponse(order.id(), order.unitCount(),
-                new ContainerSpecView(spec.inner().width(), spec.inner().depth(), spec.inner().height(),
-                        spec.maxPayloadGrams(), spec.minSupportPercent()),
+                ContainerSpecView.of(spec),
                 containers, steps, plan.unplaced().stream().map(Product::sku).toList(), violations);
     }
 }

@@ -3,5 +3,6 @@ kind: Kustomization
 namespace: rollstack
 resources:
   - namespace.yaml
+  - postgres.yaml
   - deployment.yaml
   - service.yaml
