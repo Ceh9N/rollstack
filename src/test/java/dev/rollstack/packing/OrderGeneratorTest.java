@@ -1,0 +1,51 @@
+package dev.rollstack.packing;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Test;
+
+class OrderGeneratorTest {
+
+    private final Packer packer = new Packer(ContainerSpec.DEFAULT);
+    private final OrderGenerator generator = new OrderGenerator(SyntheticCatalogue.PRODUCTS, packer);
+
+    static Stream<Arguments> containersAndSeeds() {
+        return IntStream.rangeClosed(1, OrderGenerator.MAX_CONTAINERS).boxed()
+                .flatMap(c -> LongStream.rangeClosed(1, 12).mapToObj(seed -> Arguments.of(c, seed)));
+    }
+
+    @ParameterizedTest(name = "{0} containers, seed {1}")
+    @MethodSource("containersAndSeeds")
+    void ordersNeedExactlyTheRequestedContainersAndPackValidly(int containers, long seed) {
+        Order order = generator.generate(containers, seed);
+        PackingPlan plan = packer.plan(order.units(), OrderGenerator.MAX_CONTAINERS);
+        assertThat(plan.containerCount()).isEqualTo(containers);
+        assertThat(plan.unplaced()).isEmpty();
+        assertThat(plan.placements()).hasSize(order.unitCount());
+        assertThat(PlanValidator.violations(plan)).isEmpty();
+        long capacity = ContainerSpec.DEFAULT.inner().volume();
+        for (int c = 0; c < containers; c++) {
+            assertThat(plan.usedVolume(c)).as("container %d is not almost empty", c + 1).isGreaterThan(capacity / 20);
+        }
+    }
+
+    @Test
+    void sameSeedGivesTheSameOrder() {
+        assertThat(generator.generate(2, 42)).isEqualTo(generator.generate(2, 42));
+        assertThat(generator.generate(2, 42)).isNotEqualTo(generator.generate(2, 43));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 5})
+    void rejectsUnsupportedContainerCounts(int containers) {
+        assertThatThrownBy(() -> generator.generate(containers, 1)).isInstanceOf(IllegalArgumentException.class);
+    }
+}
