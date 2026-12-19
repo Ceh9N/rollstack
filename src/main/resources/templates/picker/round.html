@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${page.orderId()})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: bar}"></header>
+<main th:with="c=${page.current()}">
+    <div class="round-head">
+        <div>
+            <h1 th:text="${page.orderId()}">ORD-2RC-7</h1>
+            <p class="muted">
+                Round <span th:text="${page.roundId()}">1</span>
+                · plan v<span th:text="${page.version()}">1</span>
+                <span class="badge" th:if="${page.simulated()}">Simulated</span>
+            </p>
+        </div>
+        <p class="progress" th:text="${page.stepsDone()} + ' / ' + ${page.stepsTotal()}">3 / 33</p>
+    </div>
+    <progress th:max="${page.stepsTotal()}" th:value="${page.stepsDone()}"
+              th:attr="aria-label='Picked ' + ${page.stepsDone()} + ' of ' + ${page.stepsTotal()}"></progress>
+
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <ul class="containers">
+        <li th:each="rc : ${page.containers()}"
+            th:class="'rc ' + (${rc.open()} ? 'open' : 'closed') + (${c != null and c.container() == rc.number()} ? ' active' : '')">
+            <strong th:text="'RC ' + ${rc.number()}">RC 1</strong>
+            <span th:text="${rc.picked()} + '/' + ${rc.units()}">3/12</span>
+            <small th:text="${rc.state()}">Open</small>
+        </li>
+    </ul>
+
+    <section class="card step" th:if="${c != null}">
+        <p class="step-no">Item <span th:text="${page.stepsDone() + 1}">15</span> of <span th:text="${page.stepsTotal()}">33</span></p>
+        <p class="target-rc">Put in <strong th:text="'RC ' + ${c.container()}">RC 2</strong></p>
+        <h2 th:text="${c.name()}">Water 6 x 1.5 L</h2>
+        <p class="muted"><span th:text="${c.sku()}">WATER-6</span> · <span th:text="${c.size()}">size</span>
+            · <span th:text="${c.weight()}">9.2 kg</span></p>
+        <p class="flags">
+            <span class="badge warn" th:if="${c.fragile()}">Fragile: nothing on top</span>
+            <span class="badge" th:if="${c.turned()}">Turned 90°</span>
+        </p>
+        <p class="where"><strong th:text="${c.spot()}">back left</strong>, <span th:text="${c.level()}">on the floor</span></p>
+
+        <div class="views">
+            <figure>
+                <svg th:attr="viewBox='0 0 ' + ${c.widthMm()} + ' ' + ${c.heightMm()}" role="img"
+                     aria-label="Front view of the container with the new item highlighted">
+                    <rect class="shell" x="0" y="0" th:width="${c.widthMm()}" th:height="${c.heightMm()}"/>
+                    <rect th:each="b : ${c.front()}" th:class="${b.kind()}" th:x="${b.x()}" th:y="${b.y()}"
+                          th:width="${b.width()}" th:height="${b.height()}"><title th:text="${b.label()}">item</title></rect>
+                </svg>
+                <figcaption>Front</figcaption>
+            </figure>
+            <figure>
+                <svg th:attr="viewBox='0 0 ' + ${c.widthMm()} + ' ' + ${c.depthMm()}" role="img"
+                     aria-label="Top view of the container with the new item highlighted, back at the top">
+                    <rect class="shell" x="0" y="0" th:width="${c.widthMm()}" th:height="${c.depthMm()}"/>
+                    <rect th:each="b : ${c.top()}" th:class="${b.kind()}" th:x="${b.x()}" th:y="${b.y()}"
+                          th:width="${b.width()}" th:height="${b.height()}"><title th:text="${b.label()}">item</title></rect>
+                </svg>
+                <figcaption>Top · back is up</figcaption>
+            </figure>
+        </div>
+
+        <form method="post" th:action="@{/picker/rounds/{id}/picks(id=${page.roundId()})}">
+            <input type="hidden" name="version" th:value="${page.version()}">
+            <input type="hidden" name="step" th:value="${c.step()}">
+            <button class="primary big" type="submit">Placed</button>
+        </form>
+        <a class="button secondary"
+           th:href="@{/picker/rounds/{id}/containers/{n}/full(id=${page.roundId()},n=${c.container()})}"
+           th:text="'RC ' + ${c.container()} + ' is full'">RC 2 is full</a>
+    </section>
+
+    <section class="card done" th:if="${page.completed()}">
+        <h2>Round complete</h2>
+        <p th:text="${page.stepsDone()} + ' items picked into ' + ${page.containers().size()} + ' containers.'">33 items</p>
+        <a class="button primary" th:href="@{/picker}">Back to rounds</a>
+    </section>
+
+    <section class="card warn-card" th:if="${!page.unplaced().isEmpty()}">
+        <h2>Did not fit</h2>
+        <p class="muted">No open container has room for these items. Leave them out and report them.</p>
+        <ul><li th:each="u : ${page.unplaced()}" th:text="${u}">Item</li></ul>
+    </section>
+
+    <section th:if="${!page.upcoming().isEmpty()}">
+        <h2>Next</h2>
+        <ol class="upcoming">
+            <li th:each="u : ${page.upcoming()}">
+                <span class="muted" th:text="${page.stepsDone() + 1 + uStat.count}">16</span>
+                <span th:text="${u.name()}">Item</span>
+                <span class="muted" th:text="'RC ' + ${u.container()}">RC 1</span>
+            </li>
+        </ol>
+    </section>
+
+    <section th:if="${!page.completed() and !page.otherOpenContainers().isEmpty()}" class="other-rcs">
+        <h2>Close another container</h2>
+        <p>
+            <a th:each="rc : ${page.otherOpenContainers()}" class="button small"
+               th:href="@{/picker/rounds/{id}/containers/{n}/full(id=${page.roundId()},n=${rc.number()})}"
+               th:text="'RC ' + ${rc.number()} + ' is full'">RC 1 is full</a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

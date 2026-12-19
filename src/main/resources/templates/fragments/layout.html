@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1f2933">
+    <title th:text="${title} + ' · RollStack'">RollStack</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="bar" class="bar">
+    <a class="brand" th:href="@{/picker}">RollStack</a>
+    <span class="tag">Picker</span>
+</header>
+<div th:fragment="messages">
+    <p class="flash error" role="alert" th:if="${error}" th:text="${error}"></p>
+    <p class="flash notice" role="status" th:if="${notice}" th:text="${notice}"></p>
+</div>
+</body>
+</html>

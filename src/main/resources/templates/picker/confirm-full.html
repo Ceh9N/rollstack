@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Close RC ' + ${container.number()})}"></head>
+<body>
+<header th:replace="~{fragments/layout :: bar}"></header>
+<main>
+    <section class="card">
+        <h1 th:text="'Is RC ' + ${container.number()} + ' full?'">Is RC 2 full?</h1>
+        <p th:if="${container.open()}">
+            Nothing more goes into it.
+            <span th:if="${waiting > 0}" th:text="${waiting} + (${waiting == 1} ? ' item' : ' items') + ' still planned for it will be planned again into the other open containers.'">5 items</span>
+        </p>
+        <p th:unless="${container.open()}">This container is already closed.</p>
+        <form method="post" th:if="${container.open()}"
+              th:action="@{/picker/rounds/{id}/containers/{n}/full(id=${page.roundId()},n=${container.number()})}">
+            <button class="primary big" type="submit" th:text="'Yes, close RC ' + ${container.number()}">Yes</button>
+        </form>
+        <a class="button secondary" th:href="@{/picker/rounds/{id}(id=${page.roundId()})}">Back to picking</a>
+    </section>
+</main>
+</body>
+</html>

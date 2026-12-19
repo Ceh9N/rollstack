@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Rounds')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: bar}"></header>
+<main>
+    <div th:replace="~{fragments/layout :: messages}"></div>
+
+    <section class="card">
+        <h1>Start a round</h1>
+        <p class="muted">Orders are generated from a synthetic catalogue.</p>
+        <form method="post" th:action="@{/picker/rounds}" class="start">
+            <fieldset>
+                <legend>Roll containers</legend>
+                <div class="choices">
+                    <label th:each="n : ${#numbers.sequence(1, maxContainers)}">
+                        <input type="radio" name="containers" th:value="${n}" th:checked="${n == 2}" required>
+                        <span th:text="${n}">2</span>
+                    </label>
+                </div>
+            </fieldset>
+            <label class="field">Seed <span class="muted">(optional, same seed = same order)</span>
+                <input type="number" name="seed" min="1" inputmode="numeric">
+            </label>
+            <button class="primary" type="submit">Start round</button>
+        </form>
+    </section>
+
+    <section th:if="${!inProgress.isEmpty()}">
+        <h2>In progress</h2>
+        <ul class="rounds">
+            <li th:each="r : ${inProgress}">
+                <a th:href="@{/picker/rounds/{id}(id=${r.id()})}">
+                    <strong th:text="${r.orderId()}">ORD-2RC-7</strong>
+                    <span class="muted" th:text="${r.containerCount()} + ' RC · round ' + ${r.id()}">2 RC</span>
+                </a>
+            </li>
+        </ul>
+    </section>
+
+    <section th:if="${!completed.isEmpty()}">
+        <h2>Completed</h2>
+        <ul class="rounds">
+            <li th:each="r : ${completed}">
+                <a th:href="@{/picker/rounds/{id}(id=${r.id()})}">
+                    <strong th:text="${r.orderId()}">ORD-1RC-3</strong>
+                    <span class="muted" th:text="${r.containerCount()} + ' RC · round ' + ${r.id()}">1 RC</span>
+                </a>
+            </li>
+        </ul>
+    </section>
+</main>
+</body>
+</html>

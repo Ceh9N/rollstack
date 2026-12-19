@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Not found')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: bar}"></header>
+<main>
+    <section class="card">
+        <h1>Not found</h1>
+        <p th:text="${message}">There is no round 9.</p>
+        <a class="button primary" th:href="@{/picker}">Back to rounds</a>
+    </section>
+</main>
+</body>
+</html>
