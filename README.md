@@ -3,9 +3,9 @@
 RollStack plans how to stack an order into roll containers (RCs) and guides
 the order picker through it, item by item.
 
-> Work in progress. The stacking engine, picking rounds stored in PostgreSQL
-> and their API are done. The picker's phone view and the manager's 3D view
-> come next.
+> Work in progress. The stacking engine, picking rounds stored in PostgreSQL,
+> their API and the picker's phone screens are done. The manager's 3D view
+> comes next.
 
 ## Stacking rules
 
@@ -54,6 +54,24 @@ Returns the order, the load of each container and the stacking steps with
 positions in millimetres. `violations` lists broken rules and is empty for a
 valid plan.
 
+## Picker screens
+
+Open `/picker` on a phone. The picker chooses 1 to 4 roll containers and
+starts a round. For every item the screen shows:
+
+- which container it goes into, with that container highlighted;
+- the product, its size and weight, and whether it is fragile or turned;
+- where it goes in words, such as "back left, on Water 6 x 1.5 L, at 320 mm";
+- a front view and a top view of the container, with the items already in it
+  and the new one highlighted.
+
+**Placed** confirms the item and moves to the next one. **RC 2 is full**
+asks for confirmation, closes that container and shows the new plan. Items
+that fit in no open container are listed under **Did not fit**. Every action
+redirects back to the round, so reloading never confirms an item twice, and
+the screens work without JavaScript. If the plan changed on another phone, the
+screen says so and shows the new plan.
+
 ## Picking rounds
 
 A round is one generated order picked into 1 to 4 containers. The picker
@@ -95,7 +113,8 @@ Requires JDK 25 and Docker. Maven comes with the project.
 ./mvnw spring-boot:test-run
 ```
 
-This starts a throwaway PostgreSQL in Docker and the app on port 8080. To use
+This starts a throwaway PostgreSQL in Docker and the app on port 8080. Open
+http://localhost:8080/picker. To use
 your own database, run `./mvnw spring-boot:run` with `SPRING_DATASOURCE_URL`,
 `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` set. Flyway
 creates the tables on startup.
@@ -110,7 +129,7 @@ Requires Docker, [kind](https://kind.sigs.k8s.io/) and kubectl.
 kubectl --context kind-portfolio -n rollstack port-forward service/rollstack 8081:80
 ```
 
-Then open http://localhost:8081/api/demo-plans?containers=2. The script runs
+Then open http://localhost:8081/picker. The script runs
 PostgreSQL as a StatefulSet and generates its password into a Kubernetes
 secret, so no password is stored in the repository.
 
@@ -130,6 +149,8 @@ turning, fragile units, units that do not fit, the bottom-up sequence and
 planning again after a container is closed. The round tests cover picking
 in order, stale plan versions, marking containers full, units that fit
 nowhere, append-only history and two phones picking the same step at once.
+The picker screen tests follow a round from start to finish through the
+pages, including a reload after a pick and a plan changed on another phone.
 
 ## Project layout
 
@@ -139,6 +160,7 @@ src/main/java/dev/rollstack/
              Plain Java with no Spring imports (a test enforces this).
   round/     Picking rounds, plan versions and picks (PostgreSQL)
   config/    Container settings and Spring wiring
+  picker/    Picker phone screens (Thymeleaf)
   web/       Demo and rounds API
 src/main/resources/db/migration/   Flyway migrations
 k8s/         Kubernetes manifests and local-up.sh
