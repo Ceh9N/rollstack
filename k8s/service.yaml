@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rollstack
+spec:
+  selector:
+    app: rollstack
+  ports:
+    - port: 80
+      targetPort: http
