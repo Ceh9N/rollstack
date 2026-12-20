@@ -32,9 +32,13 @@ class OrderGeneratorTest {
         assertThat(plan.placements()).hasSize(order.unitCount());
         assertThat(PlanValidator.violations(plan)).isEmpty();
         long capacity = ContainerSpec.DEFAULT.inner().volume();
+        long used = 0;
         for (int c = 0; c < containers; c++) {
-            assertThat(plan.usedVolume(c)).as("container %d is not almost empty", c + 1).isGreaterThan(capacity / 20);
+            assertThat(plan.usedVolume(c)).as("container %d is not half empty", c + 1).isGreaterThan(capacity * 4 / 10);
+            used += plan.usedVolume(c);
         }
+        // The packer fills about 70% of a container; orders should use most of that room.
+        assertThat(used).as("volume used").isGreaterThan(capacity * containers * 55 / 100);
     }
 
     @Test

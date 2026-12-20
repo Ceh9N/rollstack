@@ -10,18 +10,20 @@ import java.util.Objects;
 import java.util.Random;
 
 /**
- * Generates synthetic orders that need exactly the requested number of containers.
+ * Generates synthetic orders that fill the requested number of containers: units are
+ * added until no more fit, so every container is about as full as the packer can make it.
  * The same seed always gives the same order.
  */
 public final class OrderGenerator {
 
     public static final int MAX_CONTAINERS = 4;
 
-    /** Rough share of a container's volume the packer fills, used only as a starting size. */
-    private static final double EXPECTED_FILL = 0.55;
+    /** Share of the volume filled without planning every unit; the packer reaches about 70%. */
+    private static final double QUICK_FILL = 0.45;
     private static final int ATTEMPTS = 20;
-    private static final int MAX_STEPS = 400;
-    private static final int MAX_MISSES = 15;
+    private static final int MAX_STEPS = 600;
+    /** Units in a row that did not fit before the order counts as full. */
+    private static final int MAX_MISSES = 25;
 
     private final List<Product> catalogue;
     private final Packer packer;
@@ -42,52 +44,47 @@ public final class OrderGenerator {
         long capacity = packer.spec().inner().volume();
         for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
             Map<Product, Integer> quantities = new LinkedHashMap<>();
-            // Start well below the size that needs all containers, then grow one unit at a time.
-            long start = (long) (capacity * EXPECTED_FILL * (containers - 1) * 0.8);
+            // Far from full, add a few units at a time without planning each one.
+            long quick = (long) (capacity * QUICK_FILL * containers);
             long volume = 0;
-            while (volume < start) {
+            while (volume < quick) {
                 Product product = pick(random);
                 int quantity = 1 + random.nextInt(3);
                 quantities.merge(product, quantity, Integer::sum);
                 volume += product.size().volume() * quantity;
             }
-            PackingPlan plan = plan(quantities);
-            for (int step = 0; step < MAX_STEPS && plan.containerCount() < containers; step++) {
-                quantities.merge(pick(random), 1, Integer::sum);
-                plan = plan(quantities);
-            }
-            if (plan.containerCount() != containers || !plan.unplaced().isEmpty()) {
+            if (!fits(plan(quantities), containers)) {
                 continue;
             }
-            // Keep adding units so the last container is not almost empty.
-            double lastFill = 0.3 + random.nextDouble() * 0.5;
-            long target = (long) (capacity * EXPECTED_FILL * (containers - 1 + lastFill));
+            // Then add one unit at a time until the containers are full: units that would
+            // need another container are taken out again, and after enough of those in a
+            // row there is no room left worth filling.
             int misses = 0;
-            for (int step = 0; step < MAX_STEPS && misses < MAX_MISSES && usedVolume(plan) < target; step++) {
+            for (int step = 0; step < MAX_STEPS && misses < MAX_MISSES; step++) {
                 Product product = pick(random);
                 quantities.merge(product, 1, Integer::sum);
-                PackingPlan next = plan(quantities);
-                if (next.containerCount() != containers || !next.unplaced().isEmpty()) {
-                    // This unit would need another container: undo it and try a different one.
+                if (fits(plan(quantities), containers)) {
+                    misses = 0;
+                } else {
                     quantities.computeIfPresent(product, (p, q) -> q > 1 ? q - 1 : null);
                     misses++;
-                } else {
-                    plan = next;
                 }
             }
-            return toOrder(containers, seed, quantities);
+            if (plan(quantities).containerCount() == containers) {
+                return toOrder(containers, seed, quantities);
+            }
         }
         throw new IllegalStateException("Could not generate an order for " + containers + " containers");
+    }
+
+    private static boolean fits(PackingPlan plan, int containers) {
+        return plan.containerCount() <= containers && plan.unplaced().isEmpty();
     }
 
     private PackingPlan plan(Map<Product, Integer> quantities) {
         List<Product> units = new ArrayList<>();
         quantities.forEach((product, quantity) -> units.addAll(Collections.nCopies(quantity, product)));
         return packer.plan(units, MAX_CONTAINERS);
-    }
-
-    private static long usedVolume(PackingPlan plan) {
-        return plan.placements().stream().mapToLong(p -> p.size().volume()).sum();
     }
 
     private Product pick(Random random) {
