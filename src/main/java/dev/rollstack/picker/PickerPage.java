@@ -4,17 +4,18 @@ import dev.rollstack.packing.ContainerSpec;
 import dev.rollstack.packing.Dimensions;
 import dev.rollstack.packing.Placement;
 import dev.rollstack.packing.Product;
-import dev.rollstack.round.CloseReason;
-import dev.rollstack.round.ContainerState;
 import dev.rollstack.round.PlanVersion;
 import dev.rollstack.round.PlannedUnit;
 import dev.rollstack.round.Round;
 import dev.rollstack.round.RoundSnapshot;
 import dev.rollstack.round.RoundStatus;
+import dev.rollstack.view.Labels;
+import dev.rollstack.view.Scene;
+import dev.rollstack.view.Scene.Block;
+import dev.rollstack.view.Where;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 /** Everything the picking screen shows, prepared so the template stays simple. */
 record PickerPage(
@@ -45,21 +46,6 @@ record PickerPage(
                    int widthMm, int depthMm, int heightMm, List<Box> front, List<Box> top, Scene scene) {
     }
 
-    /**
-     * The target container for the 3D view, in millimetres: x from the left, y from the
-     * back, z up. {@code kind} is "placed", "fragile", "target" or "planned" (later steps).
-     */
-    record Scene(int width, int depth, int height, List<Block> blocks) {
-    }
-
-    record Block(int x, int y, int z, int width, int depth, int height, String kind, String label) {
-
-        static Block of(Placement p, String kind) {
-            return new Block(p.x(), p.y(), p.z(), p.size().width(), p.size().depth(), p.size().height(), kind,
-                    p.product().name());
-        }
-    }
-
     /** A rectangle in a drawing. {@code kind} is "placed", "fragile" or "target". */
     record Box(int x, int y, int width, int height, String kind, String label) {
     }
@@ -81,7 +67,7 @@ record PickerPage(
         List<PlannedUnit> steps = plan.steps();
         List<Container> containers = snapshot.containers().stream().map(state -> {
             List<PlannedUnit> units = plan.in(state.number());
-            return new Container(state.number(), state.open(), state(state), units.size(),
+            return new Container(state.number(), state.open(), Labels.state(state), units.size(),
                     (int) units.stream().filter(PlannedUnit::picked).count());
         }).toList();
         boolean completed = round.status() == RoundStatus.COMPLETED;
@@ -123,30 +109,14 @@ record PickerPage(
                 .map(PlannedUnit::placement)
                 .filter(p -> p.container() == target.container())
                 .forEach(p -> blocks.add(Block.of(p, "planned")));
-        Scene scene = new Scene(inner.width(), inner.depth(), inner.height(), blocks);
+        Scene scene = Scene.of(inner, blocks);
 
         Product product = next.product();
         Dimensions size = target.size();
         return new Current(next.step(), next.containerNumber(), product.sku(), product.name(),
-                size.width() + " × " + size.depth() + " × " + size.height() + " mm",
-                String.format(Locale.ROOT, "%.1f kg", product.weightGrams() / 1000.0),
-                product.fragile(), loadLimit(product), target.turned(), Where.spot(target, inner),
+                Labels.size(size), Labels.weight(product.weightGrams()),
+                product.fragile(), Labels.loadLimit(product), target.turned(), Where.spot(target, inner),
                 Where.level(target, placed), inner.width(), inner.depth(), inner.height(), front, top, scene);
-    }
-
-    /** "nothing on top", "max 4 kg on top", or null when the product has no limit. */
-    private static String loadLimit(Product product) {
-        if (!product.limitsLoad()) {
-            return null;
-        }
-        if (product.maxLoadOnTopGrams() == 0) {
-            return "nothing on top";
-        }
-        return String.format(Locale.ROOT, "max %s kg on top", kilos(product.maxLoadOnTopGrams()));
-    }
-
-    private static String kilos(int grams) {
-        return grams % 1000 == 0 ? String.valueOf(grams / 1000) : String.format(Locale.ROOT, "%.1f", grams / 1000.0);
     }
 
     private static Box frontBox(Placement p, Dimensions inner, String kind) {
@@ -160,12 +130,5 @@ record PickerPage(
 
     private static String kind(Placement p) {
         return p.product().fragile() ? "fragile" : "placed";
-    }
-
-    private static String state(ContainerState state) {
-        if (state.open()) {
-            return "Open";
-        }
-        return state.closeReason() == CloseReason.MARKED_FULL ? "Marked full" : "Done";
     }
 }

@@ -1,4 +1,4 @@
-package dev.rollstack.picker;
+package dev.rollstack.view;
 
 import dev.rollstack.packing.Dimensions;
 import dev.rollstack.packing.Placement;
@@ -7,13 +7,13 @@ import java.util.Comparator;
 import java.util.Optional;
 
 /** Describes a placement in words a picker can act on quickly. */
-final class Where {
+public final class Where {
 
     private Where() {
     }
 
     /** For example "back left" or "front, middle". The back is the side away from the picker. */
-    static String spot(Placement placement, Dimensions inner) {
+    public static String spot(Placement placement, Dimensions inner) {
         String depth = third(placement.y() + placement.size().depth() / 2.0, inner.depth(), "back", "middle", "front");
         String side = third(placement.x() + placement.size().width() / 2.0, inner.width(), "left", "middle", "right");
         if (depth.equals("middle") && side.equals("middle")) {
@@ -26,7 +26,7 @@ final class Where {
     }
 
     /** "on the floor", or the unit it mostly rests on, with the height in millimetres. */
-    static String level(Placement placement, Collection<Placement> placed) {
+    public static String level(Placement placement, Collection<Placement> placed) {
         if (placement.z() == 0) {
             return "on the floor";
         }

@@ -1,4 +1,4 @@
-package dev.rollstack.picker;
+package dev.rollstack.view;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
