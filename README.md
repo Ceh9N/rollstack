@@ -9,25 +9,47 @@ the order picker through it, item by item.
 
 ## Stacking rules
 
-The engine places each unit at the lowest valid spot and checks every plan
-against these rules:
+Every plan is checked against these rules:
 
 - Units stay inside the container and never overlap.
 - Units stay upright. They may only turn 90 degrees around the vertical axis.
 - At least 75% of a unit's base rests on units directly below it.
-- Nothing is stacked on a fragile unit.
+- No unit carries more than its load limit. A unit passes its own weight and
+  everything on it down to the units it stands on, shared by the area it
+  rests on each of them.
 - A container never exceeds its maximum load.
-- Heavy units go first, so they end up low. When an order needs several
-  containers, heavy units are spread over the floor of each one instead of
-  being stacked high in the first.
+
+## How a plan is made
+
+The engine loads containers the way people do by hand:
+
+1. **Columns.** Units are stacked straight up into columns, large cases
+   first, so columns narrow upwards. Each unit goes on the column that grows
+   least on the floor and fits it most tightly. Units with a load limit, such
+   as eggs or bread, come last, so they end up high.
+2. **Short columns on top.** A short column is lifted onto another column
+   whenever support and load limits allow, so fewer, taller columns need less
+   floor.
+3. **Floor.** Column footprints are laid out on the container floors with the
+   MaxRects method, turning them where that fits better.
+4. **Balance.** The columns are then spread over that number of containers so
+   each carries a similar weight.
+
+The engine tries several sort orders and floor rules, and keeps the plan that
+needs the fewest containers, then the one with the lowest centre of gravity.
+
+**Efficiency.** A test packs 150 random orders of 0.6 to 3 containers of
+volume. They need 498 containers, where volume and weight alone would need
+366; the first engine, which placed units one at a time, needed 852. The gap
+comes from the 75% support rule, load limits and whole case sizes.
 
 The picking sequence follows the plan from the bottom up, so a unit's support
 is always in the container before the unit itself.
 
-When the picker marks a container as full, the engine can plan the units that
+When the picker marks a container as full, the engine plans the units that
 were meant for it again: units already in containers stay where they are, and
-the rest go to containers that are still open. Units that fit nowhere are
-reported, never dropped.
+the rest go to containers that are still open, one by one at the lowest valid
+spot. Units that fit nowhere are reported, never dropped.
 
 ## Assumptions
 
@@ -39,9 +61,10 @@ measured data:
 | Usable inside size (width x depth x height) | 700 x 600 x 1500 mm |
 | Maximum load | 250 kg |
 | Minimum support under a unit | 75% of its base |
+| Load limits | Eggs, yogurt 4 kg · bread crate 7 kg · tomato crate 10 kg · crisps 1.5 kg · other cases none |
 
 Products come from a synthetic catalogue of 24 grocery cases with invented,
-plausible sizes and weights. Orders are generated from it so that they need
+plausible sizes, weights and load limits. Orders are generated from it so that they need
 exactly 1, 2, 3 or 4 containers. The same seed always gives the same order.
 
 ## Demo API
@@ -62,8 +85,10 @@ starts a round. For every item the screen shows:
 - which container it goes into, with that container highlighted;
 - the product, its size and weight, and whether it is fragile or turned;
 - where it goes in words, such as "back left, on Water 6 x 1.5 L, at 320 mm";
-- a front view and a top view of the container, with the items already in it
-  and the new one highlighted.
+- a 3D view of the container (Three.js) with the items already in it and the
+  new one in orange. Drag to turn, pinch to zoom; an arrow marks the picker's
+  side. A switch shows the rest of the container's plan as ghost boxes.
+  Without WebGL or JavaScript, a front and a top drawing are shown instead.
 
 **Placed** confirms the item and moves to the next one. **RC 2 is full**
 asks for confirmation, closes that container and shows the new plan. Items
@@ -143,7 +168,8 @@ Tests need Docker: the database tests run against PostgreSQL 17 in
 [Testcontainers](https://testcontainers.com/), the same version as in
 Kubernetes.
 
-The engine tests generate orders for 1 to 4 containers with several seeds and
+`PackingEfficiencyTest` guards the efficiency figures above and validates all
+150 plans. The engine tests generate orders for 1 to 4 containers with several seeds and
 check every plan against the rules. Other tests cover the weight limit,
 turning, fragile units, units that do not fit, the bottom-up sequence and
 planning again after a container is closed. The round tests cover picking
