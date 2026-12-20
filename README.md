@@ -8,7 +8,7 @@ round in 3D. Built with Java 25, Spring Boot 4, PostgreSQL and Three.js, and
 runs on Docker and Kubernetes. All data is synthetic.
 
 <p>
-  <img src="docs/screenshots/picker-step.png" width="260" alt="Picker screen: put Pasta 12 x 500 g in RC 1, back left, on Kitchen roll 8 rolls, with a 3D view of the container and the item in orange">
+  <img src="docs/screenshots/picker-step.png" width="260" alt="Picker screen: put Beans 12 cans in RC 4, front, middle, on Beans 12 cans, at 230 mm, with a 3D view of the container and the item in orange">
   <img src="docs/screenshots/manager-phone.png" width="260" alt="Manager screen on a phone: RC 2 of a round in 3D, stacked up to item 6 of 26, with a slider">
 </p>
 
@@ -28,7 +28,7 @@ runs on Docker and Kubernetes. All data is synthetic.
 
 | Picker: close a container | Picker: round complete |
 | --- | --- |
-| ![Confirmation: is RC 3 full? 8 items still planned for it will be planned again](docs/screenshots/picker-close-rc.png) | ![Round complete: 59 items picked into 2 containers](docs/screenshots/picker-done.png) |
+| ![Confirmation: is RC 3 full? 16 items still planned for it will be planned again](docs/screenshots/picker-close-rc.png) | ![Round complete: 59 items picked into 2 containers](docs/screenshots/picker-done.png) |
 
 ## Stacking rules
 
@@ -55,18 +55,29 @@ The engine loads containers the way people do by hand:
    floor.
 3. **Floor.** Column footprints are laid out on the container floors with the
    MaxRects method, turning them where that fits better.
-4. **Balance.** The columns are then spread over that number of containers,
-   each to the least loaded one where it fits, so the weight is shared out.
-   When the containers are nearly full, there is little room to move columns.
-   The result can then stay uneven (see Known limits).
+4. **Balance.** The columns are spread over that number of containers, each to
+   the least loaded one where it fits. Then columns are moved from the heaviest
+   container, or swapped for lighter ones that fit their spot, while that
+   narrows the gap between the heaviest and lightest container.
+5. **Top-up.** Units that found no column spot are placed one by one. A unit may
+   rest on several columns whose tops are level, which no single column offers.
+   Then the emptiest container is emptied into the others if it can be. If a
+   plan uses more containers than it has to, one fewer is tried.
 
-The engine tries several sort orders and floor rules, and keeps the plan that
-needs the fewest containers, then the one with the lowest centre of gravity.
+The engine tries several sort orders and floor rules. It keeps the plan that
+needs the fewest containers, then the one with the most even loads (in 20 kg
+bands), then the one with the lowest centre of gravity.
 
 **Efficiency.** A test packs 150 random orders of 0.6 to 3 containers of
-volume. They need 498 containers, where volume and weight alone would need
-366; the first engine, which placed units one at a time, needed 852. The gap
-comes from the 75% support rule, load limits and whole case sizes.
+volume. They need 488 containers, where volume and weight alone would need
+366; the first engine, which placed units one at a time, needed 852. Most of
+the gap is narrow space beside columns whose upper cases are smaller than the
+lowest one, and floor the column footprints do not cover. Relaxing the support
+rule to 50% or lifting every load limit changes the fill by about one point.
+
+**Balance.** On 60 random orders of 2 to 4 containers, the heaviest container
+carries 33 kg more than the lightest on average, against 69 kg before columns
+were moved and swapped.
 
 The picking sequence follows the plan from the bottom up, so a unit's support
 is always in the container before the unit itself.
@@ -82,9 +93,10 @@ that leaves fewer units without a place wins:
 Either way, the remaining units are stacked into columns as for a new plan. Each
 column goes to the lowest spot in an open container where every unit in it fits.
 Units that fit in no column are then placed one by one. Units that fit nowhere
-are reported, never dropped. On 36 test rounds, 242 of 458 units from closed
-containers find no place, against 352 when units were placed one by one. Most
-of the rest cannot fit: the open containers are already about two-thirds full.
+are reported, never dropped. On 36 test rounds, 264 of 466 units from closed
+containers find no place. When units were placed one by one, 352 of 458 found
+none, on the first plans of that time. Most of the rest cannot fit: the open
+containers are already about two-thirds full.
 
 ## Assumptions
 
@@ -187,11 +199,13 @@ rounds. A manager link can open the stepper at an item, for example
 
 - Container sizes, weight limits and load limits are assumptions (see
   above), not measured data.
-- A container is filled to about 70% of its volume. Large cases cannot rest
-  on neighbouring columns of different heights, so space above uneven columns
-  stays empty.
-- Loads are shared out between containers only roughly. In the demo round
-  ORD-4RC-56205, RC 1 carries 188 kg and RC 3 51 kg.
+- A container is filled to about 73% of its volume. The loss is mostly narrow
+  space beside columns whose upper cases are smaller than the lowest one, and
+  floor left between column footprints. Going much further needs a different
+  method than columns.
+- Loads are even only when there is room to move columns. Full containers leave
+  little: in the first plan of the demo round ORD-4RC-56205, RC 4 carries
+  185 kg and RC 2 51 kg.
 - Planning again after a container is closed fits fewer units than a fresh
   plan, because units already in place cannot move.
 
