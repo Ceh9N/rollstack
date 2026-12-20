@@ -46,10 +46,20 @@ comes from the 75% support rule, load limits and whole case sizes.
 The picking sequence follows the plan from the bottom up, so a unit's support
 is always in the container before the unit itself.
 
-When the picker marks a container as full, the engine plans the units that
-were meant for it again: units already in containers stay where they are, and
-the rest go to containers that are still open, one by one at the lowest valid
-spot. Units that fit nowhere are reported, never dropped.
+When the picker marks a container as full, the engine plans again. Units
+already in containers stay where they are. Two plans are compared, and the one
+that leaves fewer units without a place wins:
+
+- Keep the planned spots in open containers and find room only for the units
+  that lost theirs. On a tie this wins, so the picker's plan changes least.
+- Plan every unpicked unit anew around the picked ones.
+
+Either way, the remaining units are stacked into columns as for a new plan. Each
+column goes to the lowest spot in an open container where every unit in it fits.
+Units that fit in no column are then placed one by one. Units that fit nowhere
+are reported, never dropped. On 36 test rounds, 242 of 458 units from closed
+containers find no place, against 352 when units were placed one by one. Most
+of the rest cannot fit: the open containers are already about two-thirds full.
 
 ## Assumptions
 
@@ -64,8 +74,10 @@ measured data:
 | Load limits | Eggs, yogurt 4 kg · bread crate 7 kg · tomato crate 10 kg · crisps 1.5 kg · other cases none |
 
 Products come from a synthetic catalogue of 24 grocery cases with invented,
-plausible sizes, weights and load limits. Orders are generated from it so that they need
-exactly 1, 2, 3 or 4 containers. The same seed always gives the same order.
+plausible sizes, weights and load limits. Orders are generated from it for
+1, 2, 3 or 4 containers. Units are added until no more fit, so the order needs
+exactly that many containers and each is about as full as the engine can make
+it, around 70% of its volume. The same seed always gives the same order.
 
 ## Demo API
 
@@ -168,8 +180,8 @@ Tests need Docker: the database tests run against PostgreSQL 17 in
 [Testcontainers](https://testcontainers.com/), the same version as in
 Kubernetes.
 
-`PackingEfficiencyTest` guards the efficiency figures above and validates all
-150 plans. The engine tests generate orders for 1 to 4 containers with several seeds and
+`PackingEfficiencyTest` guards the efficiency figures above for new plans and
+for planning again, and validates every plan. The engine tests generate orders for 1 to 4 containers with several seeds and
 check every plan against the rules. Other tests cover the weight limit,
 turning, fragile units, units that do not fit, the bottom-up sequence and
 planning again after a container is closed. The round tests cover picking
