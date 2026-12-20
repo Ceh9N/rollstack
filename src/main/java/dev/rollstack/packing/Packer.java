@@ -11,16 +11,17 @@ import java.util.Set;
 /**
  * Builds stacking plans with an extreme-point heuristic.
  *
- * <p>Units are placed heaviest first and fragile last, each at the lowest valid spot.
- * A plan first finds how many containers are needed by filling them one after the
- * other, then spreads the units over that many containers so heavy units end up on
- * the floor of every container instead of high up in the first one.
+ * <p>A new plan stacks units into columns and lays the columns out on the container
+ * floors ({@link ColumnPlanner}). Planning again after a container was closed has to
+ * work around units already in place, so it places units one by one at the lowest
+ * valid spot among the open containers, heaviest first and units with a load limit last.
  */
 public final class Packer {
 
-    /** Fragile last, then heavy before light, then large footprints first. */
+    /** Units with a load limit last, then heavy before light, then large footprints first. */
     public static final Comparator<Product> PLACING_ORDER = Comparator
-            .comparing(Product::fragile)
+            .comparing(Product::limitsLoad)
+            .thenComparing(Comparator.comparingInt(Product::maxLoadOnTopGrams).reversed())
             .thenComparing(Comparator.comparingInt(Product::weightGrams).reversed())
             .thenComparing(Comparator.comparingLong((Product p) -> p.size().baseArea()).reversed())
             .thenComparing(Comparator.comparingInt((Product p) -> p.size().height()).reversed())
@@ -36,22 +37,16 @@ public final class Packer {
         return spec;
     }
 
-    /** Plans the units into as few containers as possible, at most {@code maxContainers}. */
+    /**
+     * Plans the units into as few containers as possible, at most {@code maxContainers}.
+     * Units are stacked into columns that are laid out on the container floors; see
+     * {@link ColumnPlanner}.
+     */
     public PackingPlan plan(Collection<Product> units, int maxContainers) {
         if (maxContainers < 1) {
             throw new IllegalArgumentException("At least one container is needed");
         }
-        List<Product> ordered = units.stream().sorted(PLACING_ORDER).toList();
-        Attempt firstFit = fillOneByOne(ordered, maxContainers);
-        if (firstFit.containersUsed() <= 1) {
-            return firstFit.toPlan();
-        }
-        List<Bin> bins = new ArrayList<>();
-        for (int i = 0; i < firstFit.containersUsed(); i++) {
-            bins.add(new Bin(i, spec, true));
-        }
-        Attempt spread = spread(ordered, bins, new ArrayList<>());
-        return spread.unplaced.size() <= firstFit.unplaced.size() ? spread.toPlan() : firstFit.toPlan();
+        return new ColumnPlanner(spec).plan(units, maxContainers);
     }
 
     /**
@@ -76,29 +71,6 @@ public final class Packer {
         List<Product> ordered = units.stream().sorted(PLACING_ORDER).toList();
         Attempt attempt = spread(ordered, bins, new ArrayList<>(kept));
         return new PackingPlan(spec, containerCount, attempt.placements, attempt.unplaced);
-    }
-
-    private Attempt fillOneByOne(List<Product> ordered, int maxContainers) {
-        List<Bin> bins = new ArrayList<>();
-        Attempt attempt = new Attempt(new ArrayList<>(), new ArrayList<>(), bins);
-        for (Product product : ordered) {
-            Optional<Bin.Candidate> spot = Optional.empty();
-            if (spec.canHold(product)) {
-                for (Bin bin : bins) {
-                    spot = bin.lowestSpotFor(product);
-                    if (spot.isPresent()) {
-                        break;
-                    }
-                }
-                if (spot.isEmpty() && bins.size() < maxContainers) {
-                    Bin bin = new Bin(bins.size(), spec, true);
-                    bins.add(bin);
-                    spot = bin.lowestSpotFor(product);
-                }
-            }
-            attempt.place(product, spot);
-        }
-        return attempt;
     }
 
     private Attempt spread(List<Product> ordered, List<Bin> bins, List<Placement> placements) {
@@ -137,12 +109,5 @@ public final class Packer {
             }, () -> unplaced.add(product));
         }
 
-        int containersUsed() {
-            return (int) bins.stream().filter(bin -> !bin.isEmpty()).count();
-        }
-
-        PackingPlan toPlan() {
-            return new PackingPlan(spec, containersUsed(), placements, unplaced);
-        }
     }
 }

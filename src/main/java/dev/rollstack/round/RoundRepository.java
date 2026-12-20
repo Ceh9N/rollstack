@@ -55,10 +55,12 @@ class RoundRepository {
     long insertUnit(long roundId, Product product) {
         Dimensions size = product.size();
         return jdbc.sql("""
-                        insert into round_unit (round_id, sku, name, width_mm, depth_mm, height_mm, weight_grams, fragile)
-                        values (?, ?, ?, ?, ?, ?, ?, ?) returning id""")
+                        insert into round_unit (round_id, sku, name, width_mm, depth_mm, height_mm, weight_grams,
+                                                fragile, max_load_on_top_grams)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning id""")
                 .params(roundId, product.sku(), product.name(), size.width(), size.depth(), size.height(),
-                        product.weightGrams(), product.fragile())
+                        product.weightGrams(), product.fragile(),
+                        product.limitsLoad() ? product.maxLoadOnTopGrams() : null)
                 .query(Long.class).single();
     }
 
@@ -152,7 +154,7 @@ class RoundRepository {
     private List<PlannedUnit> units(long versionId, int version) {
         return jdbc.sql("""
                         select u.id, u.sku, u.name, u.width_mm, u.depth_mm, u.height_mm, u.weight_grams, u.fragile,
-                               pu.step, pu.container, pu.x_mm, pu.y_mm, pu.z_mm, pu.turned,
+                               u.max_load_on_top_grams, pu.step, pu.container, pu.x_mm, pu.y_mm, pu.z_mm, pu.turned,
                                exists (select 1 from pick p join plan_version pv on pv.id = p.plan_version_id
                                        where p.unit_id = u.id and pv.version <= ?) as picked
                         from planned_unit pu join round_unit u on u.id = pu.unit_id
@@ -166,7 +168,7 @@ class RoundRepository {
     private static PlannedUnit plannedUnit(ResultSet rs, int row) throws SQLException {
         Product product = new Product(rs.getString("sku"), rs.getString("name"),
                 new Dimensions(rs.getInt("width_mm"), rs.getInt("depth_mm"), rs.getInt("height_mm")),
-                rs.getInt("weight_grams"), rs.getBoolean("fragile"));
+                rs.getInt("weight_grams"), rs.getBoolean("fragile"), loadLimit(rs));
         Integer step = (Integer) rs.getObject("step");
         Placement placement = null;
         if (step != null) {
@@ -175,6 +177,11 @@ class RoundRepository {
                     rs.getInt("z_mm"), turned ? product.size().turned() : product.size(), turned);
         }
         return new PlannedUnit(rs.getLong("id"), product, step, placement, rs.getBoolean("picked"));
+    }
+
+    private static int loadLimit(ResultSet rs) throws SQLException {
+        Integer grams = (Integer) rs.getObject("max_load_on_top_grams");
+        return grams == null ? Product.UNLIMITED : grams;
     }
 
     private static OffsetDateTime timestamp(Instant instant) {

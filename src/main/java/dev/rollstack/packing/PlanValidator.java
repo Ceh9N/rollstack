@@ -37,9 +37,6 @@ public final class PlanValidator {
                 }
                 if (other.container() == p.container() && p.z() > 0 && other.top() == p.z()) {
                     long area = other.footprintOverlap(p.x(), p.y(), p.size().width(), p.size().depth());
-                    if (area > 0 && other.product().fragile()) {
-                        problems.add(name + " rests on fragile " + other.product().sku());
-                    }
                     supported += area;
                 }
             }
@@ -47,11 +44,21 @@ public final class PlanValidator {
                 problems.add(name + " has too little support");
             }
         }
+        Loads.carried(all).forEach((unit, grams) -> {
+            if (!Loads.within(unit, grams)) {
+                problems.add(unit.product().sku() + " in container " + (unit.container() + 1) + " carries "
+                        + kilos(grams) + ", more than its limit of " + kilos(unit.product().maxLoadOnTopGrams()));
+            }
+        });
         for (int c = 0; c < plan.containerCount(); c++) {
             if (plan.loadGrams(c) > spec.maxPayloadGrams()) {
                 problems.add("Container " + (c + 1) + " is overloaded");
             }
         }
         return problems;
+    }
+
+    private static String kilos(double grams) {
+        return String.format(java.util.Locale.ROOT, "%.1f kg", grams / 1000);
     }
 }

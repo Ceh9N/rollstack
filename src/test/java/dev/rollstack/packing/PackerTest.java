@@ -68,7 +68,7 @@ class PackerTest {
     }
 
     @Test
-    void nothingRestsOnFragileUnitsAndHeavyUnitsStayLow() {
+    void fragileUnitsKeepWithinTheirLoadLimitsAndHeavyUnitsStayLow() {
         List<Product> units = new ArrayList<>();
         units.addAll(Collections.nCopies(6, find("EGGS-6X10")));
         units.addAll(Collections.nCopies(10, find("SODA-24X330")));

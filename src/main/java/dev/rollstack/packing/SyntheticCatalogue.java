@@ -2,7 +2,11 @@ package dev.rollstack.packing;
 
 import java.util.List;
 
-/** Invented grocery cases for demos and tests. Sizes and weights are plausible, not real data. */
+/**
+ * Invented grocery cases for demos and tests. Sizes, weights and load limits are
+ * plausible assumptions, not real data. Fragile cases carry a little weight, such
+ * as one more tray or crate of the same kind; all other cases have no load limit.
+ */
 public final class SyntheticCatalogue {
 
     private SyntheticCatalogue() {
@@ -28,11 +32,15 @@ public final class SyntheticCatalogue {
             product("BISCUIT-12", "Biscuits 12 packs", 320, 220, 200, 2_400, false),
             product("TOILET-ROLL-24", "Toilet paper 24 rolls", 450, 340, 400, 3_800, false),
             product("KITCHEN-ROLL-8", "Kitchen roll 8 rolls", 400, 250, 260, 1_600, false),
-            product("EGGS-6X10", "Eggs 6 x 10", 300, 200, 180, 3_800, true),
-            product("BREAD-CRATE", "Bread crate", 400, 300, 200, 3_300, true),
-            product("YOGURT-12", "Yogurt 12 cups", 300, 200, 140, 2_000, true),
-            product("TOMATO-CRATE", "Fresh tomatoes crate", 400, 300, 140, 5_000, true),
-            product("CHIPS-10", "Crisps 10 bags", 400, 300, 350, 1_500, true));
+            fragile("EGGS-6X10", "Eggs 6 x 10", 300, 200, 180, 3_800, 4_000),
+            fragile("BREAD-CRATE", "Bread crate", 400, 300, 200, 3_300, 7_000),
+            fragile("YOGURT-12", "Yogurt 12 cups", 300, 200, 140, 2_000, 4_000),
+            fragile("TOMATO-CRATE", "Fresh tomatoes crate", 400, 300, 140, 5_000, 10_000),
+            fragile("CHIPS-10", "Crisps 10 bags", 400, 300, 350, 1_500, 1_500));
+
+    private static Product fragile(String sku, String name, int w, int d, int h, int grams, int maxLoadOnTop) {
+        return new Product(sku, name, new Dimensions(w, d, h), grams, true, maxLoadOnTop);
+    }
 
     private static Product product(String sku, String name, int w, int d, int h, int grams, boolean fragile) {
         return new Product(sku, name, new Dimensions(w, d, h), grams, fragile);
