@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Phone screens for the order picker. Every action redirects back to the round, so
@@ -36,10 +37,12 @@ class PickerController {
 
     private final RoundService rounds;
     private final ContainerSpec spec;
+    private final JsonMapper json;
 
-    PickerController(RoundService rounds, ContainerSpec spec) {
+    PickerController(RoundService rounds, ContainerSpec spec, JsonMapper json) {
         this.rounds = rounds;
         this.spec = spec;
+        this.json = json;
     }
 
     @GetMapping
@@ -70,7 +73,12 @@ class PickerController {
 
     @GetMapping("/rounds/{id}")
     String round(@PathVariable long id, Model model) {
-        model.addAttribute("page", PickerPage.of(rounds.get(id), spec));
+        PickerPage page = PickerPage.of(rounds.get(id), spec);
+        model.addAttribute("page", page);
+        if (page.current() != null) {
+            // Rendered into a data attribute, so the browser decodes it before JSON.parse.
+            model.addAttribute("scene", json.writeValueAsString(page.current().scene()));
+        }
         return "picker/round";
     }
 

@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; }
 main { max-width: 34rem; margin: 0 auto; padding: 0.75rem 1rem 3rem; }
 h1 { font-size: 1.4rem; margin: 0.25rem 0; }
@@ -86,6 +87,13 @@ svg .shell { fill: #f0f4f8; stroke: var(--ink); stroke-width: 2px; }
 svg .placed { fill: #9aa5b1; stroke: #3e4c59; fill-opacity: 0.85; }
 svg .fragile { fill: #e9b8c9; stroke: #3e4c59; fill-opacity: 0.85; }
 svg .target { fill: var(--target); stroke: var(--ink); stroke-width: 3px; }
+svg .target-outline { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-dasharray: 6 4; }
+
+.viewer { margin-top: 0.75rem; }
+.viewer canvas { display: block; width: 100%; border-radius: 0.5rem; touch-action: none; }
+.viewer-help { font-size: 0.85rem; margin-top: 0.35rem; }
+.show-plan { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; }
+.show-plan input { width: 1.25rem; height: 1.25rem; }
 
 .upcoming { list-style: none; padding: 0; margin: 0; }
 .upcoming li { display: grid; grid-template-columns: 2rem 1fr auto; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid var(--line); }

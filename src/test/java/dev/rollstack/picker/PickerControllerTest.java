@@ -61,6 +61,10 @@ class PickerControllerTest {
                 .andExpect(content().string(containsString("Put in <strong>RC " + rc + "</strong>")))
                 .andExpect(content().string(containsString("on the floor")))
                 .andExpect(content().string(containsString("class=\"target\"")))
+                .andExpect(content().string(containsString("data-scene=\"{&quot;width&quot;:700")))
+                .andExpect(content().string(containsString("&quot;kind&quot;:&quot;target&quot;")))
+                .andExpect(content().string(containsString("&quot;kind&quot;:&quot;planned&quot;")))
+                .andExpect(content().string(containsString("/webjars/three/build/three.module.js")))
                 .andExpect(content().string(containsString("name=\"version\" value=\"1\"")))
                 .andExpect(content().string(containsString("Simulated")));
     }

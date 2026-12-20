@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:fragment="head(title)">
+    <th:block th:replace="~{:: head-tags(${title})}"></th:block>
+</head>
+<th:block th:fragment="head-tags(title)">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1f2933">
     <title th:text="${title} + ' · RollStack'">RollStack</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
-</head>
+</th:block>
 <body>
 <header th:fragment="bar" class="bar">
     <a class="brand" th:href="@{/picker}">RollStack</a>

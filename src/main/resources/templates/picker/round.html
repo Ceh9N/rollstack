@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${page.orderId()})}"></head>
+<head>
+    <th:block th:replace="~{fragments/layout :: head-tags(${page.orderId()})}"></th:block>
+    <script type="importmap" th:inline="none">
+        {"imports": {"three": "/webjars/three/build/three.module.js", "three/addons/": "/webjars/three/examples/jsm/"}}
+    </script>
+    <script type="module" th:src="@{/js/rc-viewer.js}" defer></script>
+</head>
 <body>
 <header th:replace="~{fragments/layout :: bar}"></header>
 <main th:with="c=${page.current()}">
@@ -36,12 +42,21 @@
         <p class="muted"><span th:text="${c.sku()}">WATER-6</span> · <span th:text="${c.size()}">size</span>
             · <span th:text="${c.weight()}">9.2 kg</span></p>
         <p class="flags">
-            <span class="badge warn" th:if="${c.fragile()}">Fragile: nothing on top</span>
+            <span class="badge warn" th:if="${c.fragile()}"
+                  th:text="'Fragile' + (${c.loadLimit() != null} ? ': ' + ${c.loadLimit()} : '')">Fragile: max 4 kg on top</span>
+            <span class="badge warn" th:if="${!c.fragile() and c.loadLimit() != null}"
+                  th:text="${'Careful: ' + c.loadLimit()}">Careful: max 8 kg on top</span>
             <span class="badge" th:if="${c.turned()}">Turned 90°</span>
         </p>
         <p class="where"><strong th:text="${c.spot()}">back left</strong>, <span th:text="${c.level()}">on the floor</span></p>
 
-        <div class="views">
+        <div class="viewer" hidden th:data-scene="${scene}"
+             th:data-label="|Roll container ${c.container()} in 3D with the new item in orange|">
+            <p class="viewer-help muted">Drag to turn · pinch to zoom · arrow = your side</p>
+            <label class="show-plan" data-show-plan><input type="checkbox"> Show the rest of this container's plan</label>
+        </div>
+
+        <div class="views" data-fallback>
             <figure>
                 <svg th:attr="viewBox='0 0 ' + ${c.widthMm()} + ' ' + ${c.heightMm()}" role="img"
                      aria-label="Front view of the container with the new item highlighted">
