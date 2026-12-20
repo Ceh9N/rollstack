@@ -23,6 +23,9 @@ spec:
           image: rollstack:local
           imagePullPolicy: IfNotPresent
           env:
+            # Demo rounds are created only when the database has no rounds at all.
+            - name: ROLLSTACK_DEMO_ENABLED
+              value: "true"
             - name: SPRING_DATASOURCE_URL
               value: jdbc:postgresql://postgres:5432/rollstack
             - name: SPRING_DATASOURCE_USERNAME
