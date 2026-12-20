@@ -3,9 +3,32 @@
 RollStack plans how to stack an order into roll containers (RCs) and guides
 the order picker through it, item by item.
 
-> Work in progress. The stacking engine, picking rounds stored in PostgreSQL,
-> their API, the picker's phone screens, the manager's 3D view and the visual
-> design are done. Demo data and screenshots come next.
+A picker follows the plan on a phone; a manager sees any container of any
+round in 3D. Built with Java 25, Spring Boot 4, PostgreSQL and Three.js, and
+runs on Docker and Kubernetes. All data is synthetic.
+
+<p>
+  <img src="docs/screenshots/picker-step.png" width="260" alt="Picker screen: put Pasta 12 x 500 g in RC 1, back left, on Kitchen roll 8 rolls, with a 3D view of the container and the item in orange">
+  <img src="docs/screenshots/manager-phone.png" width="260" alt="Manager screen on a phone: RC 2 of a round in 3D, stacked up to item 6 of 26, with a slider">
+</p>
+
+![Manager screen on a desktop: plan versions, four container tabs, the chosen container in 3D and its stacking order](docs/screenshots/manager-round.png)
+
+## What it does
+
+- **Plans** an order into 1 to 4 roll containers. Every unit rests on at
+  least 75% support, stays within the weight limits of what is under it, and
+  is picked bottom up.
+- **Guides the picker** item by item: which container, where in it in words
+  ("back left, on Kitchen roll 8 rolls, at 260 mm"), and a 3D view.
+- **Plans again** when the picker marks a container full. Units already in
+  place stay; the rest move to the open containers.
+- **Shows the manager** any container of any plan version in 3D, stacked item
+  by item.
+
+| Picker: close a container | Picker: round complete |
+| --- | --- |
+| ![Confirmation: is RC 3 full? 8 items still planned for it will be planned again](docs/screenshots/picker-close-rc.png) | ![Round complete: 59 items picked into 2 containers](docs/screenshots/picker-done.png) |
 
 ## Stacking rules
 
@@ -32,8 +55,10 @@ The engine loads containers the way people do by hand:
    floor.
 3. **Floor.** Column footprints are laid out on the container floors with the
    MaxRects method, turning them where that fits better.
-4. **Balance.** The columns are then spread over that number of containers so
-   each carries a similar weight.
+4. **Balance.** The columns are then spread over that number of containers,
+   each to the least loaded one where it fits, so the weight is shared out.
+   When the containers are nearly full, there is little room to move columns.
+   The result can then stay uneven (see Known limits).
 
 The engine tries several sort orders and floor rules, and keeps the plan that
 needs the fewest containers, then the one with the lowest centre of gravity.
@@ -140,6 +165,36 @@ Container states are the round's current ones, also for older versions.
 In short: amber marks the one thing to act on, every control is at least
 44 px, and the screens work without the 3D view.
 
+## Demo data
+
+With `rollstack.demo.enabled=true`, the app creates four rounds on startup
+if the database has no rounds yet. A database that has rounds is never
+changed. The rounds use fixed seeds, so they are the same on every install:
+
+| Order | State |
+| --- | --- |
+| ORD-2RC-7 | Completed |
+| ORD-4RC-56205 | 20 items picked; RC 2 marked full and planned again (plan v2) |
+| ORD-3RC-42 | A third picked |
+| ORD-1RC-3 | Just started |
+
+The Kubernetes deployment turns this on. Like every round, the demo rounds
+are flagged simulated. The screenshots in `docs/screenshots` show these
+rounds. A manager link can open the stepper at an item, for example
+`/manager/rounds/2?rc=1&step=24`.
+
+## Known limits
+
+- Container sizes, weight limits and load limits are assumptions (see
+  above), not measured data.
+- A container is filled to about 70% of its volume. Large cases cannot rest
+  on neighbouring columns of different heights, so space above uneven columns
+  stays empty.
+- Loads are shared out between containers only roughly. In the demo round
+  ORD-4RC-56205, RC 1 carries 188 kg and RC 3 51 kg.
+- Planning again after a container is closed fits fewer units than a fresh
+  plan, because units already in place cannot move.
+
 ## Picking rounds
 
 A round is one generated order picked into 1 to 4 containers. The picker
@@ -182,7 +237,11 @@ Requires JDK 25 and Docker. Maven comes with the project.
 ```
 
 This starts a throwaway PostgreSQL in Docker and the app on port 8080. Open
-http://localhost:8080/picker. To use
+http://localhost:8080/picker. To start with demo rounds:
+
+```bash
+./mvnw spring-boot:test-run -Dspring-boot.run.arguments=--rollstack.demo.enabled=true
+``` To use
 your own database, run `./mvnw spring-boot:run` with `SPRING_DATASOURCE_URL`,
 `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` set. Flyway
 creates the tables on startup.
@@ -220,7 +279,8 @@ in order, stale plan versions, marking containers full, units that fit
 nowhere, append-only history and two phones picking the same step at once.
 The picker screen tests follow a round from start to finish through the
 pages, including a reload after a pick and a plan changed on another phone.
-`ErrorPageTest` runs a real server and checks that unknown addresses get the
+`DemoRoundsTest` checks the demo rounds and that a database with rounds is
+left alone. `ErrorPageTest` runs a real server and checks that unknown addresses get the
 styled error page, not a JSON error. The manager screen tests cover the round list, the scene and stacking order
 of a chosen container, older plan versions and unknown rounds, versions and
 containers.
@@ -236,7 +296,9 @@ src/main/java/dev/rollstack/
   picker/    Picker phone screens (Thymeleaf)
   manager/   Manager screens: rounds, plan versions, any container in 3D
   view/      Shared by both: 3D scenes, position words, labels
+  demo/      Demo rounds for an empty database
   web/       Demo and rounds API
 src/main/resources/db/migration/   Flyway migrations
 k8s/         Kubernetes manifests and local-up.sh
+docs/        Design notes and screenshots
 ```
