@@ -4,8 +4,8 @@ RollStack plans how to stack an order into roll containers (RCs) and guides
 the order picker through it, item by item.
 
 > Work in progress. The stacking engine, picking rounds stored in PostgreSQL,
-> their API and the picker's phone screens are done. The manager's 3D view
-> comes next.
+> their API, the picker's phone screens and the manager's 3D view are done.
+> Design polish and demo data come next.
 
 ## Stacking rules
 
@@ -109,6 +109,24 @@ redirects back to the round, so reloading never confirms an item twice, and
 the screens work without JavaScript. If the plan changed on another phone, the
 screen says so and shows the new plan.
 
+## Manager screen
+
+Open `/manager` to list recent rounds. A round page shows:
+
+- each plan version of the round, with why it was made, such as "Planned
+  again after RC 2 was marked full"; older versions stay viewable;
+- a tab per container with its item count, volume filled, load and state;
+- the chosen container in 3D, stacked as planned. A slider, or the arrow
+  buttons, stacks it item by item with the current item in orange and
+  describes where it goes;
+- the stacking order as a list, with picked items marked. Clicking a row
+  moves the slider to it;
+- items that fit in no container in that version.
+
+The screen is read only and works on a phone and a desktop. It shows plans,
+not people: rounds store no picker identity and nothing measures pickers.
+Container states are the round's current ones, also for older versions.
+
 ## Picking rounds
 
 A round is one generated order picked into 1 to 4 containers. The picker
@@ -166,7 +184,7 @@ Requires Docker, [kind](https://kind.sigs.k8s.io/) and kubectl.
 kubectl --context kind-portfolio -n rollstack port-forward service/rollstack 8081:80
 ```
 
-Then open http://localhost:8081/picker. The script runs
+Then open http://localhost:8081/picker or http://localhost:8081/manager. The script runs
 PostgreSQL as a StatefulSet and generates its password into a Kubernetes
 secret, so no password is stored in the repository.
 
@@ -189,6 +207,9 @@ in order, stale plan versions, marking containers full, units that fit
 nowhere, append-only history and two phones picking the same step at once.
 The picker screen tests follow a round from start to finish through the
 pages, including a reload after a pick and a plan changed on another phone.
+The manager screen tests cover the round list, the scene and stacking order
+of a chosen container, older plan versions and unknown rounds, versions and
+containers.
 
 ## Project layout
 
@@ -199,6 +220,8 @@ src/main/java/dev/rollstack/
   round/     Picking rounds, plan versions and picks (PostgreSQL)
   config/    Container settings and Spring wiring
   picker/    Picker phone screens (Thymeleaf)
+  manager/   Manager screens: rounds, plan versions, any container in 3D
+  view/      Shared by both: 3D scenes, position words, labels
   web/       Demo and rounds API
 src/main/resources/db/migration/   Flyway migrations
 k8s/         Kubernetes manifests and local-up.sh
