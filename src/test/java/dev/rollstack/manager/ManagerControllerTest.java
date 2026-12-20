@@ -69,6 +69,18 @@ class ManagerControllerTest {
     }
 
     @Test
+    void aLinkCanOpenTheStepperAtAnItem() throws Exception {
+        RoundSnapshot round = rounds.start(1, 15);
+        long id = round.round().id();
+        int items = round.plan().in(1).size();
+
+        mvc.perform(get("/manager/rounds/{id}", id).param("step", "3"))
+                .andExpect(content().string(containsString("value=\"3\" data-step-slider")));
+        mvc.perform(get("/manager/rounds/{id}", id).param("step", "999"))
+                .andExpect(content().string(containsString("value=\"" + items + "\" data-step-slider")));
+    }
+
+    @Test
     void olderVersionsStayViewableAfterAContainerIsMarkedFull() throws Exception {
         RoundSnapshot round = rounds.start(2, 13);
         long id = round.round().id();

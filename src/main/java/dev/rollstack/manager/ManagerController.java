@@ -40,13 +40,17 @@ class ManagerController {
 
     @GetMapping("/rounds/{id}")
     String round(@PathVariable long id, @RequestParam(required = false) Integer version,
-                 @RequestParam(defaultValue = "1") int rc, Model model, HttpServletResponse response) {
+                 @RequestParam(defaultValue = "1") int rc, @RequestParam(required = false) Integer step,
+                 Model model, HttpServletResponse response) {
         RoundSnapshot snapshot = version == null ? rounds.get(id) : rounds.get(id, version);
         if (rc < 1 || rc > snapshot.round().containerCount()) {
             return notFound("Round " + id + " has no RC " + rc + ".", model, response);
         }
         ManagerPage page = ManagerPage.of(snapshot, rc, spec);
         model.addAttribute("page", page);
+        // A link can open the stepper at an item; by default the whole container shows.
+        int items = page.steps().size();
+        model.addAttribute("shownSteps", step == null ? items : Math.clamp(step, 0, items));
         // Rendered into a data attribute, so the browser decodes it before JSON.parse.
         model.addAttribute("scene", json.writeValueAsString(page.scene()));
         return "manager/round";

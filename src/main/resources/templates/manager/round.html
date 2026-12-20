@@ -65,7 +65,7 @@
                     <div class="stepper-row">
                         <button type="button" class="button small" data-step-prev aria-label="Previous item">◀</button>
                         <input id="step" type="range" min="0" th:max="${page.steps().size()}"
-                               th:value="${page.steps().size()}" data-step-slider>
+                               th:value="${shownSteps}" data-step-slider>
                         <button type="button" class="button small" data-step-next aria-label="Next item">▶</button>
                     </div>
                     <p class="step-caption" data-step-caption aria-live="polite"></p>
