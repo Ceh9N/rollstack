@@ -3,7 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Rounds')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: bar('Picker')}"></header>
-<main>
+<main id="main">
     <div th:replace="~{fragments/layout :: messages}"></div>
 
     <section class="card">
@@ -24,6 +24,12 @@
             </label>
             <button class="primary" type="submit">Start round</button>
         </form>
+    </section>
+
+    <section th:if="${inProgress.isEmpty() and completed.isEmpty()}" class="card empty">
+        <img th:src="@{/img/empty-rc.svg}" alt="">
+        <h2>No rounds yet</h2>
+        <p class="muted">Start one above. It will be listed here, so you can pick up where you left off.</p>
     </section>
 
     <section th:if="${!inProgress.isEmpty()}">

@@ -3,8 +3,9 @@
 <head th:replace="~{fragments/layout :: head('Not found')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: bar(${role} ?: 'Picker')}"></header>
-<main>
-    <section class="card">
+<main id="main">
+    <section class="card empty">
+        <img th:src="@{/img/empty-rc.svg}" alt="">
         <h1>Not found</h1>
         <p th:text="${message}">There is no round 9.</p>
         <a class="button primary" th:href="@{${back} ?: '/picker'}">Back to rounds</a>

@@ -8,17 +8,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1f2933">
     <title th:text="${title} + ' · RollStack'">RollStack</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/img/logo.svg}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </th:block>
 <body>
 <header th:fragment="bar(role)" class="bar">
-    <a class="brand" th:href="@{/picker}">RollStack</a>
+    <a class="skip" href="#main">Skip to content</a>
+    <a class="brand" th:href="@{/picker}"><img th:src="@{/img/logo.svg}" alt="" width="28" height="28">RollStack</a>
     <span class="tag" th:text="${role}">Picker</span>
     <nav class="switch" aria-label="Screens">
         <a th:href="@{/picker}" th:attr="aria-current=${role == 'Picker'} ? 'page' : null">Picker</a>
         <a th:href="@{/manager}" th:attr="aria-current=${role == 'Manager'} ? 'page' : null">Manager</a>
     </nav>
 </header>
+<ul th:fragment="legend(planned)" class="legend" aria-label="Colours">
+    <li><span class="swatch target"></span>This item</li>
+    <li><span class="swatch placed"></span>Other items</li>
+    <li><span class="swatch fragile"></span>Has a load limit</li>
+    <li th:if="${planned}"><span class="swatch planned"></span>Planned later</li>
+</ul>
+<div th:fragment="views" class="viewer-tools" role="group" aria-label="Camera">
+    <span class="visually-hidden">View from</span>
+    <button type="button" class="button small" data-view="front">Front</button>
+    <button type="button" class="button small" data-view="side">Side</button>
+    <button type="button" class="button small" data-view="top">Top</button>
+    <button type="button" class="button small" data-view="reset">Reset</button>
+</div>
 <div th:fragment="messages">
     <p class="flash error" role="alert" th:if="${error}" th:text="${error}"></p>
     <p class="flash notice" role="status" th:if="${notice}" th:text="${notice}"></p>

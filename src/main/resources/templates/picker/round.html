@@ -9,7 +9,7 @@
 </head>
 <body>
 <header th:replace="~{fragments/layout :: bar('Picker')}"></header>
-<main th:with="c=${page.current()}">
+<main id="main" th:with="c=${page.current()}">
     <div class="round-head">
         <div>
             <h1 th:text="${page.orderId()}">ORD-2RC-7</h1>
@@ -52,7 +52,9 @@
 
         <div class="viewer" hidden th:data-scene="${scene}"
              th:data-label="|Roll container ${c.container()} in 3D with the new item in orange|">
-            <p class="viewer-help muted">Drag to turn · pinch to zoom · arrow = your side</p>
+            <div th:replace="~{fragments/layout :: views}"></div>
+            <ul th:replace="~{fragments/layout :: legend(true)}"></ul>
+            <p class="viewer-help muted">Drag to turn · pinch to zoom · the green arrow marks your side</p>
             <label class="show-plan" data-show-plan><input type="checkbox"> Show the rest of this container's plan</label>
         </div>
 

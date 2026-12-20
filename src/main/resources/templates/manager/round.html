@@ -9,7 +9,7 @@
 </head>
 <body>
 <header th:replace="~{fragments/layout :: bar('Manager')}"></header>
-<main class="wide">
+<main id="main" class="wide">
     <p><a th:href="@{/manager}">← All rounds</a></p>
     <div class="round-head">
         <div>
@@ -49,10 +49,16 @@
     <div class="manager-grid">
         <section class="card">
             <h2 th:text="'RC ' + ${page.selected()} + ' as planned'">RC 1 as planned</h2>
-            <p th:if="${page.steps().isEmpty()}" class="muted">Nothing is planned for this container.</p>
+            <div th:if="${page.steps().isEmpty()}" class="empty">
+                <img th:src="@{/img/empty-rc.svg}" alt="">
+                <h2>Nothing planned</h2>
+                <p class="muted">No items go into this container in plan v<span th:text="${page.version()}">2</span>.</p>
+            </div>
             <div class="viewer" hidden th:if="${!page.steps().isEmpty()}" th:data-scene="${scene}"
                  th:data-label="|Roll container ${page.selected()} in 3D, stacked as planned|">
-                <p class="viewer-help muted">Drag to turn · pinch or scroll to zoom · arrow = picker's side</p>
+                <div th:replace="~{fragments/layout :: views}"></div>
+                <ul th:replace="~{fragments/layout :: legend(false)}"></ul>
+                <p class="viewer-help muted">Drag to turn · pinch or scroll to zoom · the green arrow marks the picker's side</p>
                 <div class="stepper" data-stepper>
                     <label for="step">Stacked up to item <output data-step-count></output>
                         of <span th:text="${page.steps().size()}">12</span></label>
@@ -80,7 +86,7 @@
                     <span class="n" th:text="${s.number()}">1</span>
                     <span>
                         <strong th:text="${s.name()}">Water 6 x 1.5 L</strong>
-                        <span class="badge" th:if="${s.picked()}">Picked</span>
+                        <span class="badge picked" th:if="${s.picked()}">Picked</span>
                         <span class="badge warn" th:if="${s.loadLimit() != null}" th:text="${s.loadLimit()}">max 4 kg on top</span>
                         <span class="badge" th:if="${s.turned()}">Turned 90°</span>
                         <br><small class="muted" th:text="${s.spot()} + ', ' + ${s.level()} + ' · ' + ${s.size()} + ' · ' + ${s.weight()}">back left, on the floor</small>

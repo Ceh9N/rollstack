@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const COLOURS = {
     placed: 0x9aa5b1,
-    fragile: 0xe9b8c9,
+    fragile: 0xe7a9c0,
     target: 0xf59e0b,
     planned: 0x7b8794,
 };
@@ -21,7 +21,7 @@ export function mount(element) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     const world = new THREE.Scene();
-    world.background = new THREE.Color(0xf0f4f8);
+    world.background = new THREE.Color(0xeef2f6); // Matches the canvas colour in app.css.
     world.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.2));
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
     sun.position.set(800, 2000, 1400);
@@ -71,13 +71,32 @@ export function mount(element) {
     const camera = new THREE.PerspectiveCamera(40, 1, 10, 20000);
     const lookAt = new THREE.Vector3(0, H * 0.45, 0);
     const distance = (H * 0.62) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    camera.position.copy(lookAt).add(new THREE.Vector3(0.45, 0.5, 1).normalize().multiplyScalar(distance));
+    // Directions to look from, all toward the centre: the picker's side is +z.
+    const VIEWS = {
+        reset: new THREE.Vector3(0.45, 0.5, 1),
+        front: new THREE.Vector3(0, 0.15, 1),
+        side: new THREE.Vector3(1, 0.15, 0),
+        top: new THREE.Vector3(0, 1, 0.001),
+    };
+    const look = (name) => {
+        camera.position.copy(lookAt).add(VIEWS[name].clone().normalize().multiplyScalar(distance));
+        camera.lookAt(lookAt);
+    };
+    look('reset');
     const controls = new OrbitControls(camera, canvas);
     controls.target.copy(lookAt);
-    controls.enableDamping = true;
+    controls.enableDamping = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     controls.maxPolarAngle = Math.PI / 2;
     controls.minDistance = 600;
     controls.maxDistance = 6000;
+
+    for (const button of element.querySelectorAll('[data-view]')) {
+        button.addEventListener('click', () => {
+            look(button.dataset.view);
+            controls.target.copy(lookAt);
+            controls.update();
+        });
+    }
 
     const toggle = element.querySelector('[data-show-plan]');
     if (toggle) {

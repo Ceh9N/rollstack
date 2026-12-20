@@ -3,11 +3,15 @@
 <head th:replace="~{fragments/layout :: head('Manager')}"></head>
 <body>
 <header th:replace="~{fragments/layout :: bar('Manager')}"></header>
-<main>
+<main id="main">
     <h1>Rounds</h1>
     <p class="muted">Choose a round to see how each roll container should be stacked.</p>
-    <p th:if="${rounds.isEmpty()}" class="card">No rounds yet. Start one on the
-        <a th:href="@{/picker}">picker screen</a>.</p>
+    <section th:if="${rounds.isEmpty()}" class="card empty">
+        <img th:src="@{/img/empty-rc.svg}" alt="">
+        <h2>No rounds yet</h2>
+        <p class="muted">Rounds appear here once a picker starts one.</p>
+        <a class="button primary" th:href="@{/picker}">Start a round</a>
+    </section>
     <ul class="rounds" th:if="${!rounds.isEmpty()}">
         <li th:each="r : ${rounds}">
             <a th:href="@{/manager/rounds/{id}(id=${r.id()})}">
