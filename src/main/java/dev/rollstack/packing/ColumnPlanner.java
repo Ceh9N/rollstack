@@ -103,10 +103,30 @@ final class ColumnPlanner {
         return best;
     }
 
+    /**
+     * Stacks units into columns and puts short columns on others, without laying them
+     * out. Used when planning around units already in place.
+     */
+    List<Column> columns(Collection<Product> units, Comparator<Product> order, int sturdyHeight, List<Product> unplaced) {
+        return merge(stack(units, order, sturdyHeight, unplaced));
+    }
+
+    static List<Comparator<Product>> orders() {
+        return ORDERS;
+    }
+
+    static int[] topReserves() {
+        return TOP_RESERVES_MM.clone();
+    }
+
     static double centreOfGravityHeight(PackingPlan plan) {
+        return centreOfGravityHeight(plan.placements());
+    }
+
+    static double centreOfGravityHeight(List<Placement> placements) {
         double moment = 0;
         long weight = 0;
-        for (Placement p : plan.placements()) {
+        for (Placement p : placements) {
             moment += p.weightGrams() * (p.z() + p.size().height() / 2.0);
             weight += p.weightGrams();
         }

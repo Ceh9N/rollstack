@@ -150,8 +150,13 @@ final class Column {
 
     /** Places the column with its back-left corner at (x, y), turned as a whole if asked. */
     List<Placement> place(int container, int x, int y, boolean turnAll) {
+        return place(container, x, y, 0, turnAll);
+    }
+
+    /** Places the column with its lowest unit at height {@code base}. */
+    List<Placement> place(int container, int x, int y, int base, boolean turnAll) {
         List<Placement> placements = new ArrayList<>(levels.size());
-        int z = 0;
+        int z = base;
         for (Level level : levels) {
             Dimensions size = turnAll ? level.size().turned() : level.size();
             placements.add(new Placement(container, level.product(), x, y, z, size, level.turned() != turnAll));

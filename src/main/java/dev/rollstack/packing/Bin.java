@@ -87,6 +87,51 @@ final class Bin {
         return Optional.empty();
     }
 
+    /**
+     * Places the whole column at the lowest, then rearmost, then leftmost spot where every
+     * unit in it fits, and returns its placements; empty if there is no such spot.
+     */
+    Optional<List<Placement>> placeColumn(Column column) {
+        if (!open || load + column.weight() > spec.maxPayloadGrams()) {
+            return Optional.empty();
+        }
+        for (Point point : List.copyOf(points)) {
+            for (boolean turn : new boolean[] {false, true}) {
+                List<Placement> units = column.place(index, point.x(), point.y(), point.z(), turn);
+                if (tryAddAll(units)) {
+                    return Optional.of(units);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Adds the units in order if each fits on what is below it; otherwise changes nothing. */
+    private boolean tryAddAll(List<Placement> units) {
+        List<Point> savedPoints = List.copyOf(points);
+        Map<Placement, Double> savedCarried = carried;
+        int savedLoad = load;
+        int added = 0;
+        for (Placement unit : units) {
+            if (!fits(new Point(unit.x(), unit.y(), unit.z()), unit.size(), unit.product())) {
+                break;
+            }
+            add(unit);
+            added++;
+        }
+        if (added == units.size()) {
+            return true;
+        }
+        for (int i = 0; i < added; i++) {
+            placed.removeLast();
+        }
+        points.clear();
+        points.addAll(savedPoints);
+        carried = savedCarried;
+        load = savedLoad;
+        return false;
+    }
+
     private boolean fits(Point p, Dimensions size, Product product) {
         Dimensions inner = spec.inner();
         if (p.x() + size.width() > inner.width()

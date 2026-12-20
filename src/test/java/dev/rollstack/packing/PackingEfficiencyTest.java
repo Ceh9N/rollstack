@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -50,6 +51,44 @@ class PackingEfficiencyTest {
         System.out.printf("Packing efficiency: %d containers, lower bound %d, %.1f%% of their volume filled%n",
                 containers, lowerBound, 100.0 * packed / ((double) containers * capacity));
         assertThat(containers).isLessThanOrEqualTo(MAX_CONTAINERS_USED);
+    }
+
+    /** Of 458 units in closed containers, the first replanner, placing every unpicked unit anew one by one, left 352 without a place. */
+    private static final int MAX_UNPLACED_AFTER_REPLAN = 250;
+
+    @Test
+    void replansAroundPickedUnitsDensely() {
+        // Rounds of 2 to 4 containers filled to 62%. After 20-60% of the units are picked,
+        // one container is closed and the rest are planned again around what is in place.
+        ContainerSpec spec = ContainerSpec.DEFAULT;
+        Packer packer = new Packer(spec);
+        long capacity = spec.inner().volume();
+        int unplaced = 0;
+        int remaining = 0;
+        for (int containers = 2; containers <= 4; containers++) {
+            for (int seed = 1; seed <= 12; seed++) {
+                Random random = new Random(seed * 31L + containers);
+                PackingPlan plan = packer.plan(order(random, (long) (capacity * containers * 0.62)), containers);
+                List<Placement> steps = plan.stackingOrder();
+                int picked = (int) (steps.size() * (0.2 + 0.4 * random.nextDouble()));
+                List<Placement> kept = steps.subList(0, picked);
+                List<Placement> pending = steps.subList(picked, steps.size());
+                int closed = random.nextInt(plan.containerCount());
+                long lost = pending.stream().filter(p -> p.container() == closed).count();
+
+                PackingPlan replan = packer.replan(kept, pending, List.of(), plan.containerCount(), Set.of(closed));
+
+                assertThat(PlanValidator.violations(replan)).as("violations, %d containers, seed %d", containers, seed)
+                        .isEmpty();
+                assertThat(replan.placements()).containsAll(kept);
+                assertThat((long) replan.unplaced().size()).as("never worse than losing the closed container's units")
+                        .isLessThanOrEqualTo(lost);
+                unplaced += replan.unplaced().size();
+                remaining += (int) lost;
+            }
+        }
+        System.out.printf("Replanning: %d of %d units from closed containers left without a place%n", unplaced, remaining);
+        assertThat(unplaced).isLessThanOrEqualTo(MAX_UNPLACED_AFTER_REPLAN);
     }
 
     private static List<Product> order(Random random, long volume) {

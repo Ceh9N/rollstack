@@ -13,8 +13,9 @@ import java.util.Set;
  *
  * <p>A new plan stacks units into columns and lays the columns out on the container
  * floors ({@link ColumnPlanner}). Planning again after a container was closed has to
- * work around units already in place, so it places units one by one at the lowest
- * valid spot among the open containers, heaviest first and units with a load limit last.
+ * work around units already in place: the remaining units are stacked into columns the
+ * same way, and each column goes to the lowest spot in an open container where every
+ * unit in it fits. Units that fit in no column spot are placed one by one.
  */
 public final class Packer {
 
@@ -58,19 +59,99 @@ public final class Packer {
      * @param units          units that still need a place
      */
     public PackingPlan replan(List<Placement> kept, int containerCount, Set<Integer> closed, Collection<Product> units) {
-        List<Bin> bins = new ArrayList<>();
-        for (int i = 0; i < containerCount; i++) {
-            bins.add(new Bin(i, spec, !closed.contains(i)));
-        }
         for (Placement placement : kept) {
             if (placement.container() >= containerCount) {
                 throw new IllegalArgumentException("Placement outside the round: container " + placement.container());
             }
-            bins.get(placement.container()).add(placement);
         }
-        List<Product> ordered = units.stream().sorted(PLACING_ORDER).toList();
-        Attempt attempt = spread(ordered, bins, new ArrayList<>(kept));
-        return new PackingPlan(spec, containerCount, attempt.placements, attempt.unplaced);
+        // Unit by unit, as a baseline, then column by column with every stacking strategy.
+        Attempt best = spread(units.stream().sorted(PLACING_ORDER).toList(),
+                bins(kept, containerCount, closed), new ArrayList<>(kept));
+        ColumnPlanner planner = new ColumnPlanner(spec);
+        for (Comparator<Product> order : ColumnPlanner.orders()) {
+            for (int reserve : ColumnPlanner.topReserves()) {
+                List<Product> leftover = new ArrayList<>();
+                List<Column> columns = planner.columns(units, order, spec.inner().height() - reserve, leftover);
+                for (Comparator<Bin> binOrder : BIN_ORDERS) {
+                    Attempt attempt = inColumns(columns, leftover, bins(kept, containerCount, closed), kept, binOrder);
+                    if (BETTER.compare(attempt, best) < 0) {
+                        best = attempt;
+                    }
+                }
+            }
+        }
+        return new PackingPlan(spec, containerCount, best.placements, best.unplaced);
+    }
+
+    /**
+     * Plans again after containers were closed, choosing between two ways: keep the
+     * planned spots in open containers and find room only for units that lost theirs,
+     * or plan every unpicked unit anew around the picked ones. The one that leaves fewer
+     * units without a place wins; on a tie the picker's plan changes least.
+     *
+     * @param picked     placements of units already in a container
+     * @param pending    planned placements of units not picked yet
+     * @param waiting    units that had no place in the previous plan
+     */
+    public PackingPlan replan(List<Placement> picked, List<Placement> pending, Collection<Product> waiting,
+                              int containerCount, Set<Integer> closed) {
+        List<Placement> keep = new ArrayList<>(picked);
+        List<Product> moving = new ArrayList<>(waiting);
+        List<Product> everyUnpicked = new ArrayList<>(waiting);
+        for (Placement placement : pending) {
+            everyUnpicked.add(placement.product());
+            if (closed.contains(placement.container())) {
+                moving.add(placement.product());
+            } else {
+                keep.add(placement);
+            }
+        }
+        PackingPlan around = replan(keep, containerCount, closed, moving);
+        PackingPlan anew = replan(picked, containerCount, closed, everyUnpicked);
+        return anew.unplaced().size() < around.unplaced().size() ? anew : around;
+    }
+
+    /** Least loaded container first, which spreads weight, or fill containers in turn. */
+    private static final List<Comparator<Bin>> BIN_ORDERS = List.of(
+            Comparator.comparingInt(Bin::load).thenComparingInt(bin -> bin.index),
+            Comparator.comparingInt(bin -> bin.index));
+
+    /** Fewest units left over, then the lowest centre of gravity. */
+    private static final Comparator<Attempt> BETTER = Comparator
+            .comparingInt((Attempt a) -> a.unplaced.size())
+            .thenComparingDouble(a -> ColumnPlanner.centreOfGravityHeight(a.placements));
+
+    private List<Bin> bins(List<Placement> kept, int containerCount, Set<Integer> closed) {
+        List<Bin> bins = new ArrayList<>();
+        for (int i = 0; i < containerCount; i++) {
+            bins.add(new Bin(i, spec, !closed.contains(i)));
+        }
+        kept.forEach(placement -> bins.get(placement.container()).add(placement));
+        return bins;
+    }
+
+    /**
+     * Places whole columns, largest footprint first, each in the first open container,
+     * in the given order, where it fits. Units of columns that fit nowhere are then placed one by one.
+     */
+    private Attempt inColumns(List<Column> columns, List<Product> leftover, List<Bin> bins, List<Placement> kept,
+                              Comparator<Bin> binOrder) {
+        List<Placement> placements = new ArrayList<>(kept);
+        List<Product> single = new ArrayList<>(leftover);
+        List<Column> ordered = columns.stream()
+                .sorted(Comparator.comparingLong(Column::footprint).reversed()
+                        .thenComparing(Comparator.comparingInt(Column::height).reversed()))
+                .toList();
+        for (Column column : ordered) {
+            Optional<List<Placement>> placed = bins.stream()
+                    .sorted(binOrder)
+                    .map(bin -> bin.placeColumn(column))
+                    .flatMap(Optional::stream)
+                    .findFirst();
+            placed.ifPresentOrElse(placements::addAll,
+                    () -> column.levels().forEach(level -> single.add(level.product())));
+        }
+        return spread(single.stream().sorted(PLACING_ORDER).toList(), bins, placements);
     }
 
     private Attempt spread(List<Product> ordered, List<Bin> bins, List<Placement> placements) {

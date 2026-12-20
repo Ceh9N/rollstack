@@ -141,12 +141,12 @@ public class RoundService {
                 .filter(c -> !c.open() || c.number() == containerNumber)
                 .map(c -> c.number() - 1)
                 .collect(Collectors.toSet());
-        List<Product> units = remaining.entrySet().stream()
-                .flatMap(e -> e.getValue().stream().map(id -> e.getKey()))
-                .toList();
         List<Placement> keptPlacements = current.steps().stream()
                 .filter(PlannedUnit::picked).map(PlannedUnit::placement).toList();
-        PackingPlan plan = checked(packer.replan(keptPlacements, round.containerCount(), closed, units));
+        List<Placement> pending = current.steps().stream()
+                .filter(unit -> !unit.picked()).map(PlannedUnit::placement).toList();
+        List<Product> waiting = current.unplaced().stream().map(PlannedUnit::product).toList();
+        PackingPlan plan = checked(packer.replan(keptPlacements, pending, waiting, round.containerCount(), closed));
 
         long versionId = rounds.insertVersion(roundId, round.latestVersion() + 1,
                 PlanReason.CONTAINER_MARKED_FULL, containerNumber, now);
