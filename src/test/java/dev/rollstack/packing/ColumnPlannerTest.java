@@ -73,4 +73,20 @@ class ColumnPlannerTest {
         assertThat(heaviest - lightest).isLessThanOrEqualTo(total / 10);
         assertThat(PlanValidator.violations(plan)).isEmpty();
     }
+
+    @Test
+    void aUnitCanRestOnTwoLevelColumnsSideBySide() {
+        // Two tall cases, 350 mm wide, stand side by side and fill the floor; one cannot go
+        // on the other. The tray is as wide as both, so neither alone gives it 75% support:
+        // it needs both tops, which are level at 800 mm.
+        Product half = box("HALF", 350, 600, 800, 8_000, false);
+        Product tray = new Product("TRAY", "Tray", new Dimensions(700, 600, 100), 2_000, true, 0);
+
+        PackingPlan plan = packer.plan(List.of(half, half, tray), 1);
+
+        assertThat(plan.unplaced()).isEmpty();
+        assertThat(plan.placements()).filteredOn(p -> p.product().equals(tray))
+                .singleElement().satisfies(p -> assertThat(p.z()).isEqualTo(800));
+        assertThat(PlanValidator.violations(plan)).isEmpty();
+    }
 }

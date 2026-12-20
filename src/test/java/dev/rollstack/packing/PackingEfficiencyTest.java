@@ -53,8 +53,13 @@ class PackingEfficiencyTest {
         assertThat(containers).isLessThanOrEqualTo(MAX_CONTAINERS_USED);
     }
 
-    /** Of 458 units in closed containers, the first replanner, placing every unpicked unit anew one by one, left 352 without a place. */
-    private static final int MAX_UNPLACED_AFTER_REPLAN = 250;
+    /**
+     * Columns leave 264 of 466 units from closed containers without a place. The figure
+     * depends on the first plans too: on the first plans before balancing and top-up,
+     * columns left 242 of 458, and the first replanner, placing every unpicked unit anew
+     * one by one, left 352.
+     */
+    private static final int MAX_UNPLACED_AFTER_REPLAN = 270;
 
     @Test
     void replansAroundPickedUnitsDensely() {
@@ -89,6 +94,34 @@ class PackingEfficiencyTest {
         }
         System.out.printf("Replanning: %d of %d units from closed containers left without a place%n", unplaced, remaining);
         assertThat(unplaced).isLessThanOrEqualTo(MAX_UNPLACED_AFTER_REPLAN);
+    }
+
+    /** Before loads were evened out by moving and swapping columns, the average gap here was 69 kg. */
+    private static final int MAX_AVERAGE_LOAD_GAP_GRAMS = 40_000;
+
+    @Test
+    void sharesLoadsEvenlyBetweenContainers() {
+        // Rounds of 2 to 4 containers' worth, so there is some room left to move columns.
+        ContainerSpec spec = ContainerSpec.DEFAULT;
+        Packer packer = new Packer(spec);
+        long capacity = spec.inner().volume();
+        long gaps = 0;
+        int rounds = 0;
+        for (int containers = 2; containers <= 4; containers++) {
+            for (int seed = 1; seed <= 20; seed++) {
+                PackingPlan plan = packer.plan(order(new Random(seed * 7L + containers),
+                        (long) (capacity * containers * 0.68)), 4);
+                assertThat(PlanValidator.violations(plan)).isEmpty();
+                if (plan.containerCount() > 1) {
+                    gaps += ColumnPlanner.loadGap(plan);
+                    rounds++;
+                }
+            }
+        }
+        long average = gaps / rounds;
+        System.out.printf("Load balance: %.1f kg between the heaviest and lightest container on average%n",
+                average / 1000.0);
+        assertThat(average).isLessThanOrEqualTo(MAX_AVERAGE_LOAD_GAP_GRAMS);
     }
 
     private static List<Product> order(Random random, long volume) {

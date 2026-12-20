@@ -15,7 +15,12 @@ import java.util.Optional;
  *       last, so they end up as the top of a column.</li>
  *   <li>Lay the column footprints out on the container floors, largest first, with
  *       {@link FloorLayout}. Then spread them over that many containers by weight,
- *       so every container carries a similar load, if they still all fit.</li>
+ *       if they still all fit.</li>
+ *   <li>Even out the loads by moving a column to the lightest container, or swapping
+ *       two columns that fit each other's spot.</li>
+ *   <li>Top up: units that found no column spot are placed one by one, where they may
+ *       rest on several level columns at once; then the emptiest container is emptied
+ *       into the others if it can be.</li>
  * </ol>
  */
 final class ColumnPlanner {
@@ -57,14 +62,33 @@ final class ColumnPlanner {
      */
     private static final int[] TOP_RESERVES_MM = {0, 350, 700};
 
+    /** Most columns moved or swapped while evening out loads. */
+    private static final int MAX_BALANCE_STEPS = 60;
+
+    /** Load gaps within the same 20 kg band count as equal, so a lower centre of gravity decides. */
+    private static final int BALANCE_STEP_GRAMS = 20_000;
+
     /**
-     * Best plan first: everything placed, then fewest containers, then the lowest centre
-     * of gravity, which keeps heavy units low and the containers stable.
+     * Best plan first: everything placed, then fewest containers, then the most even loads,
+     * then the lowest centre of gravity, which keeps heavy units low and the containers stable.
      */
     private static final Comparator<PackingPlan> BETTER = Comparator
             .comparingInt((PackingPlan p) -> p.unplaced().size())
             .thenComparingInt(PackingPlan::containerCount)
+            .thenComparingInt(p -> loadGap(p) / BALANCE_STEP_GRAMS)
             .thenComparingDouble(ColumnPlanner::centreOfGravityHeight);
+
+    /** Heaviest container's load minus the lightest one's. */
+    static int loadGap(PackingPlan plan) {
+        int max = 0;
+        int min = Integer.MAX_VALUE;
+        for (int i = 0; i < plan.containerCount(); i++) {
+            int load = plan.loadGrams(i);
+            max = Math.max(max, load);
+            min = Math.min(min, load);
+        }
+        return plan.containerCount() < 2 ? 0 : max - min;
+    }
 
     private static final Comparator<Column> LARGEST_FIRST = Comparator
             .comparingLong(Column::footprint).reversed()
@@ -91,6 +115,31 @@ final class ColumnPlanner {
 
     /** Tries each stacking strategy and keeps the best plan. Deterministic. */
     PackingPlan plan(Collection<Product> units, int maxContainers) {
+        PackingPlan best = bestOf(units, maxContainers);
+        // With more containers allowed, the floor layout may open one it did not need: units
+        // left over with a tighter limit are placed by the top-up instead. So try one fewer
+        // while that could work, and keep it if everything still fits.
+        while (best.containerCount() > 1 && best.unplaced().isEmpty() && couldFit(units, best.containerCount() - 1)) {
+            PackingPlan fewer = bestOf(units, best.containerCount() - 1);
+            if (!fewer.unplaced().isEmpty()) {
+                break;
+            }
+            best = fewer;
+        }
+        return best;
+    }
+
+    /** Share of a container's volume a plan cannot be expected to beat; above it, fewer is not tried. */
+    private static final double MAX_EXPECTED_FILL = 0.85;
+
+    private boolean couldFit(Collection<Product> units, int containers) {
+        long volume = units.stream().mapToLong(p -> p.size().volume()).sum();
+        long weight = units.stream().mapToLong(Product::weightGrams).sum();
+        return volume <= spec.inner().volume() * containers * MAX_EXPECTED_FILL
+                && weight <= (long) spec.maxPayloadGrams() * containers;
+    }
+
+    private PackingPlan bestOf(Collection<Product> units, int maxContainers) {
         PackingPlan best = null;
         for (Comparator<Product> order : ORDERS) {
             for (int reserve : TOP_RESERVES_MM) {
@@ -143,8 +192,9 @@ final class ColumnPlanner {
             for (Comparator<Column> floorOrder : FLOOR_ORDERS) {
                 columns.sort(floorOrder);
                 Layout layout = firstFit(columns, maxContainers, rule);
-                if (packed == null || layout.unplaced.size() < packed.unplaced.size()
-                        || (layout.unplaced.size() == packed.unplaced.size() && layout.containers < packed.containers)) {
+                // Count units, not columns: one tall column left out costs more than one tray.
+                if (packed == null || layout.unplacedUnits() < packed.unplacedUnits()
+                        || (layout.unplacedUnits() == packed.unplacedUnits() && layout.containers < packed.containers)) {
                     packed = layout;
                     packedRule = rule;
                 }
@@ -159,8 +209,199 @@ final class ColumnPlanner {
             }
         }
         Layout best = spread != null ? spread : packed;
+        balance(best);
         best.unplaced.forEach(column -> column.levels().forEach(level -> unplaced.add(level.product())));
-        return new PackingPlan(spec, best.containers, best.placements, unplaced);
+        return topUp(new PackingPlan(spec, best.containers, best.placements(), unplaced));
+    }
+
+    /**
+     * Evens out the loads: moves a column from the heaviest container to another one, or
+     * swaps it for a lighter column whose spot it fits, whichever narrows the gap between
+     * the heaviest and lightest container most, until nothing narrows it.
+     */
+    private void balance(Layout layout) {
+        List<Floor> floors = layout.floors.stream().filter(floor -> !floor.columns.isEmpty()).toList();
+        for (int round = 0; round < MAX_BALANCE_STEPS && floors.size() > 1; round++) {
+            Floor heavy = floors.stream().max(Comparator.comparingInt((Floor f) -> f.load)).orElseThrow();
+            int spread = spread(floors, null, 0, null, 0);
+            Runnable bestChange = null;
+            int bestSpread = spread;
+            // Take weight off the heaviest container, into any other one.
+            for (Floor light : floors) {
+                if (light == heavy) {
+                    continue;
+                }
+                for (Spotted a : heavy.columns) {
+                    int weight = a.column().weight();
+                    if (light.load + weight <= spec.maxPayloadGrams()) {
+                        int after = spread(floors, heavy, -weight, light, weight);
+                        if (after < bestSpread
+                                && light.layout.find(a.column().base().width(), a.column().base().depth()).isPresent()) {
+                            bestSpread = after;
+                            bestChange = () -> move(a, heavy, light);
+                        }
+                    }
+                    for (Spotted b : light.columns) {
+                        int delta = weight - b.column().weight();
+                        if (delta <= 0 || light.load + delta > spec.maxPayloadGrams()) {
+                            continue;
+                        }
+                        int after = spread(floors, heavy, -delta, light, delta);
+                        Boolean aTurn = turnFor(a.column(), b.spot());
+                        Boolean bTurn = turnFor(b.column(), a.spot());
+                        if (after < bestSpread && aTurn != null && bTurn != null) {
+                            bestSpread = after;
+                            bestChange = () -> swap(a, heavy, aTurn, b, light, bTurn);
+                        }
+                    }
+                }
+            }
+            if (bestChange == null) {
+                return;
+            }
+            bestChange.run();
+        }
+    }
+
+    /** Heaviest load minus lightest, with two floors' loads changed as given. */
+    private static int spread(List<Floor> floors, Floor first, int firstChange, Floor second, int secondChange) {
+        int max = Integer.MIN_VALUE;
+        int min = Integer.MAX_VALUE;
+        for (Floor floor : floors) {
+            int load = floor.load + (floor == first ? firstChange : 0) + (floor == second ? secondChange : 0);
+            max = Math.max(max, load);
+            min = Math.min(min, load);
+        }
+        return max - min;
+    }
+
+    private void move(Spotted a, Floor from, Floor to) {
+        FloorLayout.Spot spot = to.layout.find(a.column().base().width(), a.column().base().depth()).orElseThrow();
+        to.layout.take(spot);
+        from.columns.remove(a);
+        to.columns.add(new Spotted(a.column(), spot));
+        from.load -= a.column().weight();
+        to.load += a.column().weight();
+    }
+
+    private static void swap(Spotted a, Floor heavy, boolean aTurn, Spotted b, Floor light, boolean bTurn) {
+        heavy.columns.remove(a);
+        light.columns.remove(b);
+        heavy.columns.add(new Spotted(b.column(), withTurn(a.spot(), bTurn)));
+        light.columns.add(new Spotted(a.column(), withTurn(b.spot(), aTurn)));
+        int delta = a.column().weight() - b.column().weight();
+        heavy.load -= delta;
+        light.load += delta;
+    }
+
+    /** Whether the column fits the spot as it is (false) or turned (true); null if neither. */
+    private static Boolean turnFor(Column column, FloorLayout.Spot spot) {
+        Dimensions base = column.base();
+        if (base.width() <= spot.width() && base.depth() <= spot.depth()) {
+            return false;
+        }
+        if (base.depth() <= spot.width() && base.width() <= spot.depth()) {
+            return true;
+        }
+        return null;
+    }
+
+    private static FloorLayout.Spot withTurn(FloorLayout.Spot spot, boolean turned) {
+        return new FloorLayout.Spot(spot.x(), spot.y(), turned, spot.width(), spot.depth());
+    }
+
+    /**
+     * Fills gaps the columns left, one unit at a time. A unit can rest on several columns
+     * whose tops are level, which no single column offers. First the units that found no
+     * column spot, then, while it works, every unit of the emptiest container, so that
+     * container is no longer needed.
+     */
+    private PackingPlan topUp(PackingPlan plan) {
+        List<Placement> placements = new ArrayList<>(plan.placements());
+        int containers = plan.containerCount();
+        List<Product> left = new ArrayList<>();
+        if (!plan.unplaced().isEmpty() && containers > 0) {
+            List<Bin> bins = bins(placements, containers, -1);
+            for (Product product : plan.unplaced().stream().sorted(Packer.PLACING_ORDER).toList()) {
+                Optional<Placement> placed = placeInto(bins, product);
+                placed.ifPresentOrElse(placements::add, () -> left.add(product));
+            }
+        } else {
+            left.addAll(plan.unplaced());
+        }
+        while (containers > 1) {
+            int emptiest = emptiest(placements, containers);
+            List<Placement> moved = new ArrayList<>();
+            List<Bin> bins = bins(placements, containers, emptiest);
+            boolean all = true;
+            List<Product> units = placements.stream().filter(p -> p.container() == emptiest)
+                    .map(Placement::product).sorted(Packer.PLACING_ORDER).toList();
+            for (Product product : units) {
+                Optional<Placement> placed = placeInto(bins, product);
+                if (placed.isEmpty()) {
+                    all = false;
+                    break;
+                }
+                moved.add(placed.get());
+            }
+            if (!all) {
+                break;
+            }
+            List<Placement> next = new ArrayList<>();
+            for (Placement p : placements) {
+                if (p.container() != emptiest) {
+                    next.add(renumbered(p, emptiest));
+                }
+            }
+            moved.forEach(p -> next.add(renumbered(p, emptiest)));
+            placements = next;
+            containers--;
+        }
+        return new PackingPlan(spec, containers, placements, left);
+    }
+
+    private List<Bin> bins(List<Placement> placements, int containers, int closed) {
+        List<Bin> bins = new ArrayList<>();
+        for (int i = 0; i < containers; i++) {
+            bins.add(new Bin(i, spec, i != closed));
+        }
+        for (Placement p : placements) {
+            if (p.container() != closed) {
+                bins.get(p.container()).add(p);
+            }
+        }
+        return bins;
+    }
+
+    /** The lowest spot over all open containers, the least loaded container on a tie. */
+    private static Optional<Placement> placeInto(List<Bin> bins, Product product) {
+        Optional<Bin.Candidate> spot = bins.stream()
+                .map(bin -> bin.lowestSpotFor(product))
+                .flatMap(Optional::stream)
+                .min(Comparator.comparingInt((Bin.Candidate c) -> c.point().z())
+                        .thenComparingInt(c -> c.bin().load())
+                        .thenComparingInt(c -> c.bin().index));
+        spot.ifPresent(candidate -> candidate.bin().add(candidate.toPlacement(product)));
+        return spot.map(candidate -> candidate.toPlacement(product));
+    }
+
+    private static int emptiest(List<Placement> placements, int containers) {
+        long[] volume = new long[containers];
+        placements.forEach(p -> volume[p.container()] += p.size().volume());
+        int emptiest = 0;
+        for (int i = 1; i < containers; i++) {
+            if (volume[i] < volume[emptiest]) {
+                emptiest = i;
+            }
+        }
+        return emptiest;
+    }
+
+    /** Shifts container numbers down past a removed container. */
+    private static Placement renumbered(Placement p, int removed) {
+        return p.container() > removed
+                ? new Placement(p.container() - 1, p.product(), p.x(), p.y(), p.z(), p.size(), p.turned())
+                : p;
     }
 
     /**
@@ -239,7 +480,7 @@ final class ColumnPlanner {
     /** Each column goes into the first container with room, opening containers as needed. */
     private Layout firstFit(List<Column> columns, int maxContainers, FloorLayout.Rule rule) {
         Layout layout = new Layout();
-        List<Floor> floors = new ArrayList<>();
+        List<Floor> floors = layout.floors;
         for (Column column : columns) {
             boolean placed = false;
             for (Floor floor : floors) {
@@ -274,7 +515,7 @@ final class ColumnPlanner {
             return null;
         }
         Layout layout = new Layout();
-        List<Floor> floors = new ArrayList<>();
+        List<Floor> floors = layout.floors;
         for (int i = 0; i < containers; i++) {
             floors.add(new Floor(i, rule));
         }
@@ -291,15 +532,34 @@ final class ColumnPlanner {
     }
 
     private static final class Layout {
-        final List<Placement> placements = new ArrayList<>();
+        final List<Floor> floors = new ArrayList<>();
         final List<Column> unplaced = new ArrayList<>();
         int containers;
+
+        int unplacedUnits() {
+            return unplaced.stream().mapToInt(column -> column.levels().size()).sum();
+        }
+
+        List<Placement> placements() {
+            List<Placement> placements = new ArrayList<>();
+            for (Floor floor : floors) {
+                for (Spotted s : floor.columns) {
+                    placements.addAll(s.column().place(floor.index, s.spot().x(), s.spot().y(), s.spot().turned()));
+                }
+            }
+            return placements;
+        }
+    }
+
+    /** A column and the floor spot it stands on. */
+    private record Spotted(Column column, FloorLayout.Spot spot) {
     }
 
     private final class Floor {
         final int index;
         final FloorLayout layout;
         int load;
+        final List<Spotted> columns = new ArrayList<>();
 
         Floor(int index, FloorLayout.Rule rule) {
             this.index = index;
@@ -321,7 +581,7 @@ final class ColumnPlanner {
             }
             layout.take(spot.get());
             load += column.weight();
-            target.placements.addAll(column.place(index, spot.get().x(), spot.get().y(), spot.get().turned()));
+            columns.add(new Spotted(column, spot.get()));
             return true;
         }
     }

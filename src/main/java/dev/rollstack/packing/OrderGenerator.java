@@ -53,7 +53,7 @@ public final class OrderGenerator {
                 quantities.merge(product, quantity, Integer::sum);
                 volume += product.size().volume() * quantity;
             }
-            if (!fits(plan(quantities), containers)) {
+            if (!fits(plan(quantities, containers), containers)) {
                 continue;
             }
             // Then add one unit at a time until the containers are full: units that would
@@ -63,14 +63,15 @@ public final class OrderGenerator {
             for (int step = 0; step < MAX_STEPS && misses < MAX_MISSES; step++) {
                 Product product = pick(random);
                 quantities.merge(product, 1, Integer::sum);
-                if (fits(plan(quantities), containers)) {
+                if (fits(plan(quantities, containers), containers)) {
                     misses = 0;
                 } else {
                     quantities.computeIfPresent(product, (p, q) -> q > 1 ? q - 1 : null);
                     misses++;
                 }
             }
-            if (plan(quantities).containerCount() == containers) {
+            PackingPlan last = plan(quantities, containers);
+            if (last.containerCount() == containers && last.unplaced().isEmpty()) {
                 return toOrder(containers, seed, quantities);
             }
         }
@@ -81,10 +82,11 @@ public final class OrderGenerator {
         return plan.containerCount() <= containers && plan.unplaced().isEmpty();
     }
 
-    private PackingPlan plan(Map<Product, Integer> quantities) {
+    /** Plans as a round does: into at most the requested number of containers. */
+    private PackingPlan plan(Map<Product, Integer> quantities, int containers) {
         List<Product> units = new ArrayList<>();
         quantities.forEach((product, quantity) -> units.addAll(Collections.nCopies(quantity, product)));
-        return packer.plan(units, MAX_CONTAINERS);
+        return packer.plan(units, containers);
     }
 
     private Product pick(Random random) {

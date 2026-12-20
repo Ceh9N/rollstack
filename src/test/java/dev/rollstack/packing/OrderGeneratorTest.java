@@ -26,8 +26,11 @@ class OrderGeneratorTest {
     @MethodSource("containersAndSeeds")
     void ordersNeedExactlyTheRequestedContainersAndPackValidly(int containers, long seed) {
         Order order = generator.generate(containers, seed);
-        PackingPlan plan = packer.plan(order.units(), OrderGenerator.MAX_CONTAINERS);
+        // Planned as a round plans it: into at most the requested containers.
+        PackingPlan plan = packer.plan(order.units(), containers);
         assertThat(plan.containerCount()).isEqualTo(containers);
+        // Allowing more containers never makes the plan use more than it needs.
+        assertThat(packer.plan(order.units(), OrderGenerator.MAX_CONTAINERS).containerCount()).isEqualTo(containers);
         assertThat(plan.unplaced()).isEmpty();
         assertThat(plan.placements()).hasSize(order.unitCount());
         assertThat(PlanValidator.violations(plan)).isEmpty();

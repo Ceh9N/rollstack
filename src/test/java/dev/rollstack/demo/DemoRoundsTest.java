@@ -43,6 +43,9 @@ class DemoRoundsTest {
 
         RoundSnapshot fresh = created.get(3);
         assertThat(fresh.plan().steps()).noneMatch(PlannedUnit::picked);
+        // A new round's order always fits its containers.
+        assertThat(fresh.plan().unplaced()).isEmpty();
+        assertThat(started.plan().unplaced()).isEmpty();
 
         assertThat(created).allMatch(round -> round.round().simulated());
     }
