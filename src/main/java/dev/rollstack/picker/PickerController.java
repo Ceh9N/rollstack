@@ -124,14 +124,14 @@ class PickerController {
         }
         response.setStatus(HttpStatus.NOT_FOUND.value());
         model.addAttribute("message", e.getMessage());
-        return "picker/not-found";
+        return "not-found";
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
     @ExceptionHandler(NotFound.class)
     String notFound(Model model) {
         model.addAttribute("message", "That container is not part of the round.");
-        return "picker/not-found";
+        return "not-found";
     }
 
     private static String message(RoundException e) {

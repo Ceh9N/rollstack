@@ -2,7 +2,7 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Close RC ' + ${container.number()})}"></head>
 <body>
-<header th:replace="~{fragments/layout :: bar}"></header>
+<header th:replace="~{fragments/layout :: bar('Picker')}"></header>
 <main>
     <section class="card">
         <h1 th:text="'Is RC ' + ${container.number()} + ' full?'">Is RC 2 full?</h1>

@@ -11,9 +11,13 @@
     <link rel="stylesheet" th:href="@{/css/app.css}">
 </th:block>
 <body>
-<header th:fragment="bar" class="bar">
+<header th:fragment="bar(role)" class="bar">
     <a class="brand" th:href="@{/picker}">RollStack</a>
-    <span class="tag">Picker</span>
+    <span class="tag" th:text="${role}">Picker</span>
+    <nav class="switch" aria-label="Screens">
+        <a th:href="@{/picker}" th:attr="aria-current=${role == 'Picker'} ? 'page' : null">Picker</a>
+        <a th:href="@{/manager}" th:attr="aria-current=${role == 'Manager'} ? 'page' : null">Manager</a>
+    </nav>
 </header>
 <div th:fragment="messages">
     <p class="flash error" role="alert" th:if="${error}" th:text="${error}"></p>

@@ -8,7 +8,7 @@
     <script type="module" th:src="@{/js/rc-viewer.js}" defer></script>
 </head>
 <body>
-<header th:replace="~{fragments/layout :: bar}"></header>
+<header th:replace="~{fragments/layout :: bar('Picker')}"></header>
 <main th:with="c=${page.current()}">
     <div class="round-head">
         <div>

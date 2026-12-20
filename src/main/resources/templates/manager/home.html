@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Manager')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: bar('Manager')}"></header>
+<main>
+    <h1>Rounds</h1>
+    <p class="muted">Choose a round to see how each roll container should be stacked.</p>
+    <p th:if="${rounds.isEmpty()}" class="card">No rounds yet. Start one on the
+        <a th:href="@{/picker}">picker screen</a>.</p>
+    <ul class="rounds" th:if="${!rounds.isEmpty()}">
+        <li th:each="r : ${rounds}">
+            <a th:href="@{/manager/rounds/{id}(id=${r.id()})}">
+                <span>
+                    <strong th:text="${r.orderId()}">ORD-2RC-7</strong>
+                    <span class="badge" th:if="${r.simulated()}">Simulated</span>
+                </span>
+                <span class="muted"
+                      th:text="${r.containerCount()} + ' RC · plan v' + ${r.latestVersion()} + ' · '
+                               + (${r.status().name() == 'COMPLETED'} ? 'completed' : 'in progress')">2 RC · plan v1 · in progress</span>
+            </a>
+        </li>
+    </ul>
+</main>
+</body>
+</html>
