@@ -4,8 +4,8 @@ RollStack plans how to stack an order into roll containers (RCs) and guides
 the order picker through it, item by item.
 
 > Work in progress. The stacking engine, picking rounds stored in PostgreSQL,
-> their API, the picker's phone screens and the manager's 3D view are done.
-> Design polish and demo data come next.
+> their API, the picker's phone screens, the manager's 3D view and the visual
+> design are done. Demo data and screenshots come next.
 
 ## Stacking rules
 
@@ -127,6 +127,19 @@ The screen is read only and works on a phone and a desktop. It shows plans,
 not people: rounds store no picker identity and nothing measures pickers.
 Container states are the round's current ones, also for older versions.
 
+## Design
+
+[docs/DESIGN.md](docs/DESIGN.md) describes the visual design:
+
+- who uses each screen and on what device;
+- the colour, type and spacing tokens, with contrast ratios;
+- the components and the states of every screen, including empty, error and
+  no-WebGL;
+- the accessibility measures.
+
+In short: amber marks the one thing to act on, every control is at least
+44 px, and the screens work without the 3D view.
+
 ## Picking rounds
 
 A round is one generated order picked into 1 to 4 containers. The picker
@@ -207,7 +220,8 @@ in order, stale plan versions, marking containers full, units that fit
 nowhere, append-only history and two phones picking the same step at once.
 The picker screen tests follow a round from start to finish through the
 pages, including a reload after a pick and a plan changed on another phone.
-The manager screen tests cover the round list, the scene and stacking order
+`ErrorPageTest` runs a real server and checks that unknown addresses get the
+styled error page, not a JSON error. The manager screen tests cover the round list, the scene and stacking order
 of a chosen container, older plan versions and unknown rounds, versions and
 containers.
 
