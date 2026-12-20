@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Something went wrong')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: bar('Picker')}"></header>
+<main id="main">
+    <section class="card empty">
+        <img th:src="@{/img/empty-rc.svg}" alt="">
+        <h1 th:text="${status == 404} ? 'Page not found' : 'Something went wrong'">Something went wrong</h1>
+        <p class="muted" th:if="${status == 404}">There is no page at this address.</p>
+        <p class="muted" th:unless="${status == 404}">
+            The server could not finish this request<span th:if="${status != null}" th:text="| (error ${status})|"></span>.
+            Open the round again to see its current state before you go on.
+        </p>
+        <a class="button primary" th:href="@{/picker}">Picker screen</a>
+        <a class="button" th:href="@{/manager}">Manager screen</a>
+    </section>
+</main>
+</body>
+</html>

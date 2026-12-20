@@ -5,10 +5,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-/** Turns round errors into problem details with a stable {@code code} property. */
-@RestControllerAdvice
-class RoundErrors {
+/**
+ * Errors of the JSON API as problem details: Spring MVC's own errors, such as invalid
+ * input, and round errors with a stable {@code code} property. Limited to this package,
+ * so the HTML screens and unknown addresses get the error page instead.
+ */
+@RestControllerAdvice(basePackageClasses = RoundErrors.class)
+class RoundErrors extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(RoundException.class)
     ProblemDetail handle(RoundException e) {
