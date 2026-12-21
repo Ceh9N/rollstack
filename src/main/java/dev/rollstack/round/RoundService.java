@@ -4,6 +4,7 @@ import dev.rollstack.packing.Order;
 import dev.rollstack.packing.OrderGenerator;
 import dev.rollstack.packing.Packer;
 import dev.rollstack.packing.PackingPlan;
+import dev.rollstack.packing.PickSequence;
 import dev.rollstack.packing.Placement;
 import dev.rollstack.packing.PlanValidator;
 import dev.rollstack.packing.Product;
@@ -84,26 +85,40 @@ public class RoundService {
         return rounds.recent(limit);
     }
 
-    /**
-     * Records that the picker placed the unit of {@code step}. Steps are picked in
-     * order, bottom-up, so every unit's support is in place before the unit itself.
-     */
+    /** Records that the picker placed the unit of {@code step}. */
     @Transactional
     public RoundSnapshot pick(long roundId, int version, int step) {
+        return pick(roundId, version, step, 1);
+    }
+
+    /**
+     * Records that the picker placed {@code count} units of the current take, starting at
+     * {@code step}. Steps are picked in order, so every unit's support is in place before
+     * the unit itself.
+     */
+    @Transactional
+    public RoundSnapshot pick(long roundId, int version, int step, int count) {
         Round round = lockInProgress(roundId);
         if (version != round.latestVersion()) {
             throw RoundException.conflict("PLAN_CHANGED",
                     "The plan changed to version " + round.latestVersion() + ". Reload it before picking.");
         }
         PlanVersion plan = currentPlan(round);
-        PlannedUnit next = plan.nextStep().orElseThrow();
-        if (next.step() != step) {
-            throw RoundException.conflict("NOT_NEXT_STEP", "Step " + next.step() + " comes next, not step " + step);
+        List<PlannedUnit> take = plan.nextTake();
+        int next = take.getFirst().step();
+        if (next != step) {
+            throw RoundException.conflict("NOT_NEXT_STEP", "Step " + next + " comes next, not step " + step);
+        }
+        if (count < 1 || count > take.size()) {
+            throw RoundException.unprocessable("INVALID_COUNT",
+                    "Between 1 and " + take.size() + " units can be placed now, not " + count);
         }
         Instant now = clock.instant();
-        rounds.insertPick(next.unitId(), roundId, plan.id(), next.containerNumber(), now);
-        boolean lastStep = plan.steps().stream().filter(unit -> !unit.picked()).count() == 1;
-        if (lastStep) {
+        for (PlannedUnit unit : take.subList(0, count)) {
+            rounds.insertPick(unit.unitId(), roundId, plan.id(), unit.containerNumber(), now);
+        }
+        boolean lastSteps = plan.steps().stream().filter(unit -> !unit.picked()).count() == count;
+        if (lastSteps) {
             rounds.complete(roundId, now);
         }
         return snapshot(roundId);
@@ -159,7 +174,7 @@ public class RoundService {
 
     private void save(long versionId, PackingPlan plan, Map<Placement, Long> kept, Map<Product, Deque<Long>> free) {
         int step = 1;
-        for (Placement placement : plan.stackingOrder()) {
+        for (Placement placement : PickSequence.of(plan, kept.keySet())) {
             Long unitId = kept.get(placement);
             if (unitId == null) {
                 unitId = free.get(placement.product()).pop();

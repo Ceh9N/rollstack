@@ -1,6 +1,8 @@
 package dev.rollstack.round;
 
+import dev.rollstack.packing.PickSequence;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +32,27 @@ public record PlanVersion(
     /** The first placed unit that was not picked yet. */
     public Optional<PlannedUnit> nextStep() {
         return steps().stream().filter(unit -> !unit.picked()).findFirst();
+    }
+
+    /** The units to take next: the same product for the same container. Empty when all are picked. */
+    public List<PlannedUnit> nextTake() {
+        List<List<PlannedUnit>> takes = takes();
+        return takes.isEmpty() ? List.of() : takes.getFirst();
+    }
+
+    /** Units still to pick, grouped into takes of one product for one container, in picking order. */
+    public List<List<PlannedUnit>> takes() {
+        List<List<PlannedUnit>> takes = new ArrayList<>();
+        for (PlannedUnit unit : steps()) {
+            if (unit.picked()) {
+                continue;
+            }
+            if (takes.isEmpty() || !PickSequence.sameTake(takes.getLast().getLast().placement(), unit.placement())) {
+                takes.add(new ArrayList<>());
+            }
+            takes.getLast().add(unit);
+        }
+        return takes;
     }
 
     public List<PlannedUnit> in(int containerNumber) {

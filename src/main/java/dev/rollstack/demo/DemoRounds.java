@@ -47,7 +47,7 @@ class DemoRounds implements ApplicationRunner {
         RoundSnapshot completed = pick(rounds.start(2, 7), Integer.MAX_VALUE);
 
         // Picked part way, then one container marked full and replanned, then picked on.
-        RoundSnapshot replanned = pick(rounds.start(4, 56205), 15);
+        RoundSnapshot replanned = pick(rounds.start(4, 56205), 40);
         replanned = rounds.markFull(replanned.round().id(), 2);
         replanned = pick(replanned, 5);
 
