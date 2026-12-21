@@ -13,10 +13,10 @@ property there.
 
 ## Principles
 
-1. **One thing per screen.** First where to take it and how many, then where to
-   put it. Rarer actions are in the ⋮ menu. The main action stays at the bottom,
+1. **One thing per screen.** One stop: where to take it, how many, which container
+   and how to stack it. Rarer actions are in the ⋮ menu. The main action stays at the bottom,
    under the thumb.
-2. **Amber means "here".** The quantity to take, the target container, the item to place and the
+2. **Amber means "here".** The target container, the item to place and the
    current step are the only amber things on a screen. Green confirms, red
    warns, and everything else stays neutral.
 3. **Colour is never the only signal.** States also have words ("Marked full",
@@ -78,7 +78,7 @@ tile so it works as the favicon and app icon, and it stays readable at
 | --- | --- | --- |
 | Top bar | `.bar` | Logo, role tag, Picker/Manager switch, skip link |
 | Round bar | `.round-bar` | One solid green bar for the whole round, not split by container; back, title, count, ⋮ menu |
-| Pick line | `.pick-line` | Location and quantity, 32–56 px |
+| Pick line | `.pick-line` | Location, quantity and container, 28–48 px |
 | Action bar | `.foot` | Sticks to the bottom; the red error strip sits on it |
 | Card | `.card`, `.warn-card`, `.empty` | `.empty` centres an illustration, a title and one action |
 | Button | `button`, `.button`, `.primary`, `.big`, `.small` | Full width on phones unless `.small` |
@@ -95,8 +95,7 @@ tile so it works as the favicon and app icon, and it stays readable at
 | Screen | States |
 | --- | --- |
 | Picker home | Start form; rounds in progress and completed; **empty**: no rounds yet; invalid input message |
-| Take | Location, quantity, scan field; wrong location (red strip); plan changed on another phone; round complete; items that did not fit |
-| Place | Container, spots, 3D view; placed all, or fewer |
+| Picker round | Location, quantity, container, spots, 3D view; placed all, or fewer; plan changed on another phone (red strip); round complete; items that did not fit |
 | Close container | Confirmation, with how many items move; already closed |
 | Manager home | Rounds list; **empty**: no rounds yet, with a link to start one |
 | Manager round | Versions, container tabs, 3D stepper, stacking order; **empty**: nothing planned for this container; items that did not fit |

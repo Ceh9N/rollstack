@@ -8,8 +8,7 @@ round in 3D. Built with Java 25, Spring Boot 4, PostgreSQL and Three.js, and
 runs on Docker and Kubernetes. All data is synthetic.
 
 <p>
-  <img src="docs/screenshots/picker-take.png" width="230" alt="Picker screen on a handheld scanner: a green bar for the whole round, location D-07 2-1, take 3 fresh tomatoes crates, scan the location to confirm">
-  <img src="docs/screenshots/picker-step.png" width="230" alt="Next screen: put 3 in RC 3, middle right, with a 3D view of the container and the three crates in orange">
+  <img src="docs/screenshots/picker-step.png" width="230" alt="Picker screen on a handheld scanner: a green bar for the whole round, location D-07 2-1, take 3, RC 3, and a 3D view with the three crates in orange">
   <img src="docs/screenshots/manager-phone.png" width="230" alt="Manager screen on a phone: the same green progress bar, plan versions, four container tabs and RC 3 in 3D">
 </p>
 
@@ -21,16 +20,16 @@ runs on Docker and Kubernetes. All data is synthetic.
   least 75% support, stays within the weight limits of what is under it, and
   is picked bottom up.
 - **Guides the picker** on a handheld scanner: the location and how many to
-  take ("A-23 3-3", "24"), then which container and where in it, in words and
-  in 3D.
+  take ("A-23 3-3", "24"), which container, and how to stack it, in words and in
+  3D.
 - **Plans again** when the picker marks a container full. Units already in
   place stay; the rest move to the open containers.
 - **Shows the manager** any container of any plan version in 3D, stacked item
   by item.
 
-| Picker: wrong location scanned | Picker: close a container | Picker: round complete |
-| --- | --- | --- |
-| ![Error strip: scan location D-07 2-1, not 8720000000001](docs/screenshots/picker-scan-error.png) | ![Confirmation: is RC 3 full? 8 items still planned for it will be planned again](docs/screenshots/picker-close-rc.png) | ![Round complete: 59 items picked into 2 containers](docs/screenshots/picker-done.png) |
+| Picker: close a container | Picker: round complete |
+| --- | --- |
+| ![Confirmation: is RC 3 full? 8 items still planned for it will be planned again](docs/screenshots/picker-close-rc.png) | ![Round complete: 59 items picked into 2 containers](docs/screenshots/picker-done.png) |
 
 ## Stacking rules
 
@@ -138,21 +137,18 @@ valid plan.
 
 Made for a handheld scanner with a small screen (360 x 640), and usable on any
 phone. Open `/picker`, choose 1 to 4 roll containers and start a round. A solid
-green bar at the top shows progress through the whole round. Each stop has two
-screens:
+green bar at the top shows progress through the whole round. Each stop is one
+screen:
 
-1. **Take.** The location and how many to take, in the largest type, then the
-   product. Scan the location to go on. A wrong code shows a red strip, such as
-   "Scan location A-23 3-3, not 8720000000001". Scanners that type like a
-   keyboard and end with Enter work without setup. **Confirm without scanning**
-   does the same by hand.
-2. **Place.** The container, the spots in words, and a 3D view (Three.js) with
-   the new items in orange. Drag to turn, pinch to zoom; an arrow marks the
-   picker's side. A switch shows the rest of the plan as ghost boxes. Without
-   WebGL or JavaScript, a front and a top drawing are shown instead.
+- the location, how many to take and which container, in the largest type;
+- the product, its size and weight, and how much it can carry;
+- how to stack it: the spots in words and a 3D view (Three.js) with the new
+  items in orange. Drag to turn, pinch to zoom; an arrow marks the picker's
+  side. A switch shows the rest of the plan as ghost boxes. Without WebGL or
+  JavaScript, a front and a top drawing are shown instead.
 
-**Placed 3** confirms all of them. **Placed fewer?** confirms some, and the rest
-stay on the screen without a new scan. **RC 2 full** asks for confirmation,
+**Next** confirms all of them and shows the next stop. **Placed fewer?** confirms
+some, and the rest stay on the screen. **RC 2 full** asks for confirmation,
 closes that container and shows the new plan; the ⋮ menu does the same for the
 other containers. Items that fit in no open container are listed under **Did
 not fit**. Reloading never confirms an item twice, and the screens work without
@@ -219,7 +215,8 @@ rounds. A manager link can open the stepper at an item, for example
 - Loads are even only when there is room to move columns. Full containers leave
   little: in the first plan of the demo round ORD-4RC-56205, RC 4 carries
   185 kg and RC 2 51 kg.
-- The scan flow was tested with typed codes, not with a real scanner.
+- The picker screen was checked at 360 x 640, not on a real scanner. Nothing is
+  scanned yet: a button confirms each stop.
 - Planning again after a container is closed fits fewer units than a fresh
   plan, because units already in place cannot move.
 
@@ -307,7 +304,7 @@ planning again after a container is closed. The round tests cover picking
 in order, stale plan versions, marking containers full, units that fit
 nowhere, append-only history and two phones picking the same step at once.
 `PickSequenceTest` checks that every unit stays reachable and counts the stops.
-The picker screen tests cover scanning, placing part of a take, and follow a round from start to finish through the
+The picker screen tests cover placing part of a take, and follow a round from start to finish through the
 pages, including a reload after a pick and a plan changed on another phone.
 `DemoRoundsTest` checks the demo rounds and that a database with rounds is
 left alone. `ErrorPageTest` runs a real server and checks that unknown addresses get the
