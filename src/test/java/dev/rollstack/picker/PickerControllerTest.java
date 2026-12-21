@@ -66,9 +66,8 @@ class PickerControllerTest {
                 .andExpect(content().string(containsString("class=\"location\">" + location(round))))
                 .andExpect(content().string(containsString("class=\"count\">" + round.plan().nextTake().size() + "<")))
                 .andExpect(content().string(containsString("name=\"version\" value=\"1\"")))
-                .andExpect(content().string(containsString("simulated")));
-        mvc.perform(get("/picker/rounds/{id}?version=1&taken=1", id)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("in <strong>RC " + rc + "</strong>")))
+                .andExpect(content().string(containsString("simulated")))
+                .andExpect(content().string(containsString("class=\"rc-number\">" + rc + "<")))
                 .andExpect(content().string(containsString("on the floor")))
                 .andExpect(content().string(containsString("class=\"target\"")))
                 .andExpect(content().string(containsString("data-scene=\"{&quot;width&quot;:700")))
@@ -89,7 +88,7 @@ class PickerControllerTest {
         long id = rounds.start(1, 4).round().id();
 
         mvc.perform(post("/picker/rounds/{id}/picks", id).param("version", "1").param("step", "1"))
-                .andExpect(redirectedUrlPattern("/picker/rounds/" + id + "*"))
+                .andExpect(redirectedUrl("/picker/rounds/" + id))
                 .andExpect(flash().attributeCount(0));
         mvc.perform(get("/picker/rounds/{id}", id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("<b>1 / ")));
@@ -97,29 +96,6 @@ class PickerControllerTest {
         mvc.perform(post("/picker/rounds/{id}/picks", id).param("version", "1").param("step", "1"))
                 .andExpect(redirectedUrl("/picker/rounds/" + id))
                 .andExpect(flash().attribute("error", "That step was already confirmed. This is the next one."));
-    }
-
-    @Test
-    void scanningTheRightLocationShowsWhereToPutTheItems() throws Exception {
-        RoundSnapshot round = rounds.start(2, 6);
-        long id = round.round().id();
-        String page = "/picker/rounds/" + id;
-
-        mvc.perform(post(page + "/scans").param("version", "1").param("step", "1").param("code", "8720000000001"))
-                .andExpect(redirectedUrl(page))
-                .andExpect(flash().attribute("error",
-                        "Scan location " + location(round) + ", not 8720000000001"));
-        mvc.perform(post(page + "/scans").param("version", "1").param("step", "1")
-                        .param("code", location(round).toLowerCase()))
-                .andExpect(redirectedUrl(page + "?version=1&taken=1"));
-        // Without a scanner the location is confirmed by hand.
-        mvc.perform(post(page + "/scans").param("version", "1").param("step", "1"))
-                .andExpect(redirectedUrl(page + "?version=1&taken=1"));
-        mvc.perform(post(page + "/scans").param("version", "1").param("step", "2"))
-                .andExpect(redirectedUrl(page)).andExpect(flash().attributeExists("error"));
-        // A link to another step or plan version asks for the location again.
-        mvc.perform(get(page + "?version=1&taken=2")).andExpect(content().string(containsString("Scan location")));
-        mvc.perform(get(page + "?version=2&taken=1")).andExpect(content().string(containsString("Scan location")));
     }
 
     @Test
@@ -132,11 +108,11 @@ class PickerControllerTest {
 
         mvc.perform(post(page + "/picks").param("version", "1").param("step", "1").param("count", "" + (take + 1)))
                 .andExpect(redirectedUrl(page)).andExpect(flash().attributeExists("error"));
-        // Part of it: the rest is still at hand, so there is no new scan.
+        // Part of it: the rest stays on the screen.
         mvc.perform(post(page + "/picks").param("version", "1").param("step", "1").param("count", "2"))
-                .andExpect(redirectedUrl(page + "?version=1&taken=3"));
-        mvc.perform(get(page + "?version=1&taken=3"))
-                .andExpect(content().string(containsString("Placed " + (take - 2))));
+                .andExpect(redirectedUrl(page));
+        mvc.perform(get(page))
+                .andExpect(content().string(containsString("class=\"count\">" + (take - 2) + "<")));
         mvc.perform(post(page + "/picks").param("version", "1").param("step", "3").param("count", "" + (take - 2)))
                 .andExpect(redirectedUrl(page));
         assertThat(rounds.get(id).plan().nextStep().orElseThrow().step()).isEqualTo(take + 1);
@@ -188,7 +164,7 @@ class PickerControllerTest {
 
         mvc.perform(get("/picker/rounds/{id}", id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Round complete")))
-                .andExpect(content().string(not(containsString("Scan location"))));
+                .andExpect(content().string(not(containsString("Finish round"))));
     }
 
     @Test

@@ -2,29 +2,74 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <th:block th:replace="~{fragments/layout :: head-tags(${page.orderId()})}"></th:block>
-    <script type="module" th:src="@{/js/scan.js}" th:if="${page.take() != null}"></script>
+    <script type="importmap" th:inline="none" th:if="${page.take() != null}">
+        {"imports": {"three": "/webjars/three/build/three.module.js", "three/addons/": "/webjars/three/examples/jsm/"}}
+    </script>
+    <script type="module" th:src="@{/js/rc-viewer.js}" th:if="${page.take() != null}"></script>
 </head>
 <body class="scanner">
 <header th:replace="~{fragments/layout :: round-bar(${page.orderId()}, ${'plan v' + page.version() + (page.simulated() ? ' · simulated' : '')},
         ${page.stepsDone()}, ${page.stepsTotal()}, @{/picker}, ~{picker/menu :: menu})}"></header>
 <main id="main" th:with="t=${page.take()}">
-    <section class="take" th:if="${t != null}">
+    <section class="place" th:if="${t != null}">
         <div class="pick-line">
             <p><small>Location</small> <strong class="location" th:text="${t.location()}">A-23 3-3</strong></p>
             <p><small>Take</small> <strong class="count" th:text="${t.count()}">24</strong></p>
+            <p class="to"><small>RC</small> <strong class="rc-number" th:text="${t.container()}">4</strong></p>
         </div>
         <h1 th:text="${t.name()}">Beans 12 cans</h1>
-        <p class="muted"><span th:text="${t.size()}">310 × 235 × 115 mm</span> · <span th:text="${t.weight()}">5.3 kg</span> each</p>
-        <p class="flags" th:if="${t.fragile()}"><span class="badge warn">Fragile</span></p>
+        <p class="muted"><span th:text="${t.size()}">310 × 235 × 115 mm</span> · <span th:text="${t.weight()}">5.3 kg</span> each
+            <span class="badge warn" th:if="${t.fragile() or t.loadLimit() != null}"
+                  th:text="${t.loadLimit() ?: 'Fragile'}">max 4 kg on top</span></p>
+        <ol class="spots">
+            <li th:each="s : ${t.spots()}">
+                <span th:if="${t.count() > 1}" th:text="${s.count()} + ' ×'">2 ×</span>
+                <strong th:text="${s.where()}">back left</strong><span
+                    th:text="${s.count() > 1 ? ', first ' : ', '} + ${s.level()}">, on the floor</span>
+                <span class="badge" th:if="${s.turned()}">Turned 90°</span>
+            </li>
+        </ol>
 
-        <form id="scan" class="scan" method="post" th:action="@{/picker/rounds/{id}/scans(id=${page.roundId()})}">
-            <input type="hidden" name="version" th:value="${page.version()}">
-            <input type="hidden" name="step" th:value="${t.step()}">
-            <label for="code"><img th:src="@{/img/scan.svg}" alt="" width="160" height="112">
-                <span><strong>Scan location</strong> to confirm</span></label>
-            <input id="code" name="code" type="text" inputmode="none" autocomplete="off" autocapitalize="characters"
-                   autofocus maxlength="100" data-scan>
-        </form>
+        <div class="viewer" hidden data-max-height="0.42" th:data-scene="${scene}"
+             th:data-label="|Roll container ${t.container()} in 3D with the new items in orange|">
+            <div th:replace="~{fragments/layout :: views}"></div>
+            <ul th:replace="~{fragments/layout :: legend(true)}"></ul>
+            <p class="viewer-help muted">Drag to turn · pinch to zoom · the green arrow marks your side</p>
+            <label class="show-plan" data-show-plan><input type="checkbox"> Show the rest of this container's plan</label>
+        </div>
+
+        <div class="views" data-fallback>
+            <figure>
+                <svg th:attr="viewBox='0 0 ' + ${t.widthMm()} + ' ' + ${t.heightMm()}" role="img"
+                     aria-label="Front view of the container with the new items highlighted">
+                    <rect class="shell" x="0" y="0" th:width="${t.widthMm()}" th:height="${t.heightMm()}"/>
+                    <rect th:each="b : ${t.front()}" th:class="${b.kind()}" th:x="${b.x()}" th:y="${b.y()}"
+                          th:width="${b.width()}" th:height="${b.height()}"><title th:text="${b.label()}">item</title></rect>
+                </svg>
+                <figcaption>Front</figcaption>
+            </figure>
+            <figure>
+                <svg th:attr="viewBox='0 0 ' + ${t.widthMm()} + ' ' + ${t.depthMm()}" role="img"
+                     aria-label="Top view of the container with the new items highlighted, back at the top">
+                    <rect class="shell" x="0" y="0" th:width="${t.widthMm()}" th:height="${t.depthMm()}"/>
+                    <rect th:each="b : ${t.top()}" th:class="${b.kind()}" th:x="${b.x()}" th:y="${b.y()}"
+                          th:width="${b.width()}" th:height="${b.height()}"><title th:text="${b.label()}">item</title></rect>
+                </svg>
+                <figcaption>Top · back is up</figcaption>
+            </figure>
+        </div>
+
+        <details class="fewer" th:if="${t.count() > 1}">
+            <summary>Placed fewer?</summary>
+            <form method="post" th:action="@{/picker/rounds/{id}/picks(id=${page.roundId()})}">
+                <input type="hidden" name="version" th:value="${page.version()}">
+                <input type="hidden" name="step" th:value="${t.step()}">
+                <label class="field">Placed so far, in the order above
+                    <input type="number" name="count" min="1" th:max="${t.count() - 1}" value="1" inputmode="numeric" required>
+                </label>
+                <button type="submit">Confirm these</button>
+            </form>
+        </details>
         <p class="next muted" th:if="${page.next() != null}">Next: <b th:text="${page.next().location()}">B-04 3-1</b>
             · <span th:text="${page.next().count()} + ' × ' + ${page.next().name()}">6 × Rice</span></p>
     </section>
@@ -43,11 +88,17 @@
 
     <div class="foot">
         <div th:replace="~{fragments/layout :: messages}"></div>
-        <form th:if="${t != null}" method="post" th:action="@{/picker/rounds/{id}/scans(id=${page.roundId()})}">
-            <input type="hidden" name="version" th:value="${page.version()}">
-            <input type="hidden" name="step" th:value="${t.step()}">
-            <button type="submit">Confirm without scanning</button>
-        </form>
+        <div class="actions" th:if="${t != null}">
+            <a class="button"
+               th:href="@{/picker/rounds/{id}/containers/{n}/full(id=${page.roundId()},n=${t.container()})}"
+               th:text="'RC ' + ${t.container()} + ' full'">RC 4 full</a>
+            <form method="post" th:action="@{/picker/rounds/{id}/picks(id=${page.roundId()})}">
+                <input type="hidden" name="version" th:value="${page.version()}">
+                <input type="hidden" name="step" th:value="${t.step()}">
+                <input type="hidden" name="count" th:value="${t.count()}">
+                <button class="primary" type="submit" th:text="${page.next() != null ? 'Next' : 'Finish round'}">Next</button>
+            </form>
+        </div>
     </div>
 </main>
 </body>

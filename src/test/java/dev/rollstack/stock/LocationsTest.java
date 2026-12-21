@@ -19,12 +19,8 @@ class LocationsTest {
     }
 
     @Test
-    void aCodeMatchesWhateverItsSeparatorsAndCase() {
-        Location location = new Location('A', 23, 3, 3);
-
-        assertThat(location).hasToString("A-23 3-3");
-        assertThat(List.of("A-23 3-3", "a-23-3-3", " A 23 3 3 ")).allMatch(location::matches);
-        assertThat(List.of("A-23 3-4", "A-2 33-3", "4006381333931", "")).noneMatch(location::matches);
+    void locationsAreWrittenAsOnTheShelfLabel() {
+        assertThat(new Location('A', 23, 3, 3)).hasToString("A-23 3-3");
         assertThat(new Location('B', 4, 3, 1)).hasToString("B-04 3-1");
     }
 }

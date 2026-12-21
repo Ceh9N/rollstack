@@ -167,24 +167,18 @@ a.rc.active:hover { border-color: var(--target-strong); }
 .actions { display: grid; grid-template-columns: 2fr 3fr; gap: var(--s2); }
 .actions .primary { font-size: 1.2rem; }
 
-/* Where to take it and how many: the two things read at arm's length. */
-.take { flex: 1; display: flex; flex-direction: column; text-align: center; }
-.pick-line { display: grid; grid-template-columns: 1fr auto; gap: var(--s2); margin-bottom: var(--s2); }
-.pick-line p { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--radius-small); background: var(--quiet); }
-.pick-line p:last-child { min-width: 5rem; background: var(--target-tint); }
+/* Where to take it, how many, and which container: read at arm's length. */
+.pick-line { display: grid; grid-template-columns: 1fr auto auto; gap: var(--s2); margin-bottom: var(--s2); text-align: center; }
+.pick-line p { margin: 0; padding: var(--s1) var(--s2); border-radius: var(--radius-small); background: var(--quiet); }
+.pick-line p + p { min-width: 3.75rem; }
 .pick-line small { display: block; color: var(--muted); font-weight: 600; }
-.pick-line strong { display: block; font-size: clamp(2rem, 11.5vw, 3.5rem); line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pick-line .count { color: var(--target-ink); }
-.take .flags { margin: 0; }
-.next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scan { margin: auto 0; padding: var(--s3) 0; }
-.scan label { display: block; font-size: 1.15rem; }
-.scan img { display: block; margin: 0 auto var(--s2); }
-.scan input[type="text"] { width: 14rem; max-width: 100%; height: var(--tap); margin-top: var(--s2); font: inherit; font-weight: 600; text-align: center; border: 1px solid var(--control); border-radius: var(--radius-small); }
+.pick-line strong { display: block; font-size: clamp(1.75rem, 9.5vw, 3rem); line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pick-line .to { background: var(--target-tint); box-shadow: inset 0 0 0 2px var(--target-strong); }
+.pick-line .to strong, .pick-line .to small { color: var(--target-ink); }
 
-/* Where to put it */
-.place h1 { margin: 0; font-size: 1.6rem; }
-.place h1 strong { color: var(--target-ink); background: var(--target-tint); padding: 0 var(--s1); border-radius: 0.3rem; }
+/* How to stack it */
+.place h1 { margin: 0; }
+.next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .spots { list-style: none; margin: var(--s1) 0; padding: 0; }
 .fewer { margin: var(--s2) 0; }
 .fewer summary { display: flex; align-items: center; min-height: var(--tap); font-weight: 600; cursor: pointer; }
