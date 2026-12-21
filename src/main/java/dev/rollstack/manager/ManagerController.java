@@ -4,6 +4,7 @@ import dev.rollstack.packing.ContainerSpec;
 import dev.rollstack.round.RoundException;
 import dev.rollstack.round.RoundService;
 import dev.rollstack.round.RoundSnapshot;
+import dev.rollstack.stock.Locations;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -24,11 +25,13 @@ class ManagerController {
 
     private final RoundService rounds;
     private final ContainerSpec spec;
+    private final Locations locations;
     private final JsonMapper json;
 
-    ManagerController(RoundService rounds, ContainerSpec spec, JsonMapper json) {
+    ManagerController(RoundService rounds, ContainerSpec spec, Locations locations, JsonMapper json) {
         this.rounds = rounds;
         this.spec = spec;
+        this.locations = locations;
         this.json = json;
     }
 
@@ -46,7 +49,7 @@ class ManagerController {
         if (rc < 1 || rc > snapshot.round().containerCount()) {
             return notFound("Round " + id + " has no RC " + rc + ".", model, response);
         }
-        ManagerPage page = ManagerPage.of(snapshot, rc, spec);
+        ManagerPage page = ManagerPage.of(snapshot, rc, spec, locations);
         model.addAttribute("page", page);
         // A link can open the stepper at an item; by default the whole container shows.
         int items = page.steps().size();

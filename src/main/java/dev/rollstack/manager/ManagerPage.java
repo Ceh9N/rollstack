@@ -9,6 +9,7 @@ import dev.rollstack.round.PlannedUnit;
 import dev.rollstack.round.Round;
 import dev.rollstack.round.RoundSnapshot;
 import dev.rollstack.round.RoundStatus;
+import dev.rollstack.stock.Locations;
 import dev.rollstack.view.Labels;
 import dev.rollstack.view.Scene;
 import dev.rollstack.view.Where;
@@ -30,6 +31,8 @@ record ManagerPage(
         int version,
         int latestVersion,
         String versionNote,
+        int stepsDone,
+        int stepsTotal,
         List<Container> containers,
         int selected,
         List<Step> steps,
@@ -44,7 +47,7 @@ record ManagerPage(
      * A unit of the selected container. {@code number} counts within the container;
      * {@code planStep} is its place in the whole round's picking sequence.
      */
-    record Step(int number, int planStep, String name, String sku, String size, String weight, String loadLimit,
+    record Step(int number, int planStep, String location, String name, String sku, String size, String weight, String loadLimit,
                 boolean turned, String spot, String level, boolean picked) {
     }
 
@@ -56,7 +59,7 @@ record ManagerPage(
         return steps.stream().filter(Step::picked).count();
     }
 
-    static ManagerPage of(RoundSnapshot snapshot, int selected, ContainerSpec spec) {
+    static ManagerPage of(RoundSnapshot snapshot, int selected, ContainerSpec spec, Locations locations) {
         Round round = snapshot.round();
         PlanVersion plan = snapshot.plan();
         Dimensions inner = spec.inner();
@@ -78,14 +81,17 @@ record ManagerPage(
             Placement p = unit.placement();
             String spot = Where.spot(p, inner);
             String level = Where.level(p, placements.subList(0, i));
-            steps.add(new Step(i + 1, unit.step(), unit.product().name(), unit.product().sku(), Labels.size(p.size()),
+            steps.add(new Step(i + 1, unit.step(), locations.of(unit.product().sku()).toString(),
+                    unit.product().name(), unit.product().sku(), Labels.size(p.size()),
                     Labels.weight(unit.product().weightGrams()), Labels.loadLimit(unit.product()), p.turned(),
                     spot, level, unit.picked()));
             blocks.add(Scene.Block.of(p, unit.product().limitsLoad() ? "fragile" : "placed",
                     (i + 1) + ". " + unit.product().name() + " · " + spot + ", " + level));
         }
         return new ManagerPage(round.id(), round.orderId(), round.simulated(), round.status() == RoundStatus.COMPLETED,
-                plan.version(), round.latestVersion(), note(plan), containers, selected, steps,
+                plan.version(), round.latestVersion(), note(plan),
+                (int) plan.steps().stream().filter(PlannedUnit::picked).count(), plan.steps().size(),
+                containers, selected, steps,
                 Scene.of(inner, blocks),
                 plan.unplaced().stream().map(unit -> unit.product().name() + " (" + unit.product().sku() + ")").toList());
     }

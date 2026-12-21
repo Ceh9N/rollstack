@@ -2,11 +2,15 @@ package dev.rollstack.picker;
 
 import dev.rollstack.packing.ContainerSpec;
 import dev.rollstack.packing.OrderGenerator;
+import dev.rollstack.round.PlanVersion;
+import dev.rollstack.round.PlannedUnit;
 import dev.rollstack.round.Round;
 import dev.rollstack.round.RoundException;
 import dev.rollstack.round.RoundService;
 import dev.rollstack.round.RoundSnapshot;
 import dev.rollstack.round.RoundStatus;
+import dev.rollstack.stock.Location;
+import dev.rollstack.stock.Locations;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
@@ -34,14 +38,17 @@ class PickerController {
 
     private static final int RECENT_ROUNDS = 20;
     private static final int MAX_RANDOM_SEED = 99_999;
+    private static final int MAX_SHOWN_CODE = 30;
 
     private final RoundService rounds;
     private final ContainerSpec spec;
+    private final Locations locations;
     private final JsonMapper json;
 
-    PickerController(RoundService rounds, ContainerSpec spec, JsonMapper json) {
+    PickerController(RoundService rounds, ContainerSpec spec, Locations locations, JsonMapper json) {
         this.rounds = rounds;
         this.spec = spec;
+        this.locations = locations;
         this.json = json;
     }
 
@@ -71,30 +78,71 @@ class PickerController {
         }
     }
 
+    /**
+     * The current take: first where to take it, then, once {@code taken} names its step in
+     * the current plan, where to put it. An outdated link shows the first screen again.
+     */
     @GetMapping("/rounds/{id}")
-    String round(@PathVariable long id, Model model) {
-        PickerPage page = PickerPage.of(rounds.get(id), spec);
+    String round(@PathVariable long id, @RequestParam(required = false) Integer version,
+                 @RequestParam(required = false) Integer taken, Model model) {
+        PickerPage page = PickerPage.of(rounds.get(id), spec, locations);
         model.addAttribute("page", page);
-        if (page.current() != null) {
-            // Rendered into a data attribute, so the browser decodes it before JSON.parse.
-            model.addAttribute("scene", json.writeValueAsString(page.current().scene()));
+        PickerPage.Take take = page.take();
+        if (take == null || !Integer.valueOf(page.version()).equals(version)
+                || !Integer.valueOf(take.step()).equals(taken)) {
+            return "picker/round";
         }
-        return "picker/round";
+        // Rendered into a data attribute, so the browser decodes it before JSON.parse.
+        model.addAttribute("scene", json.writeValueAsString(take.scene()));
+        return "picker/place";
+    }
+
+    /** Checks the scanned location. Without a code, the picker confirms it by hand. */
+    @PostMapping("/rounds/{id}/scans")
+    String scan(@PathVariable long id, @RequestParam int version, @RequestParam int step,
+                @RequestParam(required = false) String code, RedirectAttributes flash) {
+        PlanVersion plan = rounds.get(id).plan();
+        PlannedUnit next = plan.nextStep().orElse(null);
+        if (next == null || plan.version() != version || next.step() != step) {
+            flash.addFlashAttribute("error", "The round moved on. This is the next item.");
+            return "redirect:/picker/rounds/" + id;
+        }
+        Location location = locations.of(next.product().sku());
+        if (code != null && !location.matches(code)) {
+            flash.addFlashAttribute("error", code.isBlank() ? "Scan location " + location
+                    : "Scan location " + location + ", not " + shortened(code.strip()));
+            return "redirect:/picker/rounds/" + id;
+        }
+        return toPlace(id, version, step);
     }
 
     @PostMapping("/rounds/{id}/picks")
-    String pick(@PathVariable long id, @RequestParam int version, @RequestParam int step, RedirectAttributes flash) {
+    String pick(@PathVariable long id, @RequestParam int version, @RequestParam int step,
+                @RequestParam(defaultValue = "1") int count, RedirectAttributes flash) {
         try {
-            rounds.pick(id, version, step);
+            int left = rounds.get(id).plan().nextTake().size() - count;
+            rounds.pick(id, version, step, count);
+            if (left > 0) {
+                // The rest of the take is still in the picker's hands: no need to scan again.
+                return toPlace(id, version, step + count);
+            }
         } catch (RoundException e) {
             flash.addFlashAttribute("error", message(e));
         }
         return "redirect:/picker/rounds/" + id;
     }
 
+    private static String toPlace(long id, int version, int step) {
+        return "redirect:/picker/rounds/" + id + "?version=" + version + "&taken=" + step;
+    }
+
+    private static String shortened(String code) {
+        return code.length() <= MAX_SHOWN_CODE ? code : code.substring(0, MAX_SHOWN_CODE) + "…";
+    }
+
     @GetMapping("/rounds/{id}/containers/{number}/full")
     String confirmFull(@PathVariable long id, @PathVariable int number, Model model) {
-        PickerPage page = PickerPage.of(rounds.get(id), spec);
+        PickerPage page = PickerPage.of(rounds.get(id), spec, locations);
         PickerPage.Container container = page.containers().stream().filter(c -> c.number() == number).findFirst()
                 .orElseThrow(() -> new NotFound());
         model.addAttribute("page", page);

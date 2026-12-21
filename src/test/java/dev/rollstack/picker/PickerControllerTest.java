@@ -1,5 +1,6 @@
 package dev.rollstack.picker;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import dev.rollstack.TestcontainersConfiguration;
 import dev.rollstack.round.RoundService;
 import dev.rollstack.round.RoundSnapshot;
+import dev.rollstack.stock.Locations;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,9 @@ class PickerControllerTest {
 
     @Autowired
     private RoundService rounds;
+
+    @Autowired
+    private Locations locations;
 
     private MockMvc mvc;
 
@@ -57,16 +62,19 @@ class PickerControllerTest {
         int rc = round.plan().nextStep().orElseThrow().containerNumber();
         mvc.perform(get("/picker/rounds/{id}", id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("ORD-2RC-7")))
-                .andExpect(content().string(containsString("Item <span>1</span> of")))
-                .andExpect(content().string(containsString("Put in <strong>RC " + rc + "</strong>")))
+                .andExpect(content().string(containsString("<b>0 / " + round.plan().steps().size() + "</b>")))
+                .andExpect(content().string(containsString("class=\"location\">" + location(round))))
+                .andExpect(content().string(containsString("class=\"count\">" + round.plan().nextTake().size() + "<")))
+                .andExpect(content().string(containsString("name=\"version\" value=\"1\"")))
+                .andExpect(content().string(containsString("simulated")));
+        mvc.perform(get("/picker/rounds/{id}?version=1&taken=1", id)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("in <strong>RC " + rc + "</strong>")))
                 .andExpect(content().string(containsString("on the floor")))
                 .andExpect(content().string(containsString("class=\"target\"")))
                 .andExpect(content().string(containsString("data-scene=\"{&quot;width&quot;:700")))
                 .andExpect(content().string(containsString("&quot;kind&quot;:&quot;target&quot;")))
                 .andExpect(content().string(containsString("&quot;kind&quot;:&quot;planned&quot;")))
-                .andExpect(content().string(containsString("/webjars/three/build/three.module.js")))
-                .andExpect(content().string(containsString("name=\"version\" value=\"1\"")))
-                .andExpect(content().string(containsString("Simulated")));
+                .andExpect(content().string(containsString("/webjars/three/build/three.module.js")));
     }
 
     @Test
@@ -81,14 +89,61 @@ class PickerControllerTest {
         long id = rounds.start(1, 4).round().id();
 
         mvc.perform(post("/picker/rounds/{id}/picks", id).param("version", "1").param("step", "1"))
-                .andExpect(redirectedUrl("/picker/rounds/" + id))
+                .andExpect(redirectedUrlPattern("/picker/rounds/" + id + "*"))
                 .andExpect(flash().attributeCount(0));
         mvc.perform(get("/picker/rounds/{id}", id)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Item <span>2</span> of")));
+                .andExpect(content().string(containsString("<b>1 / ")));
 
         mvc.perform(post("/picker/rounds/{id}/picks", id).param("version", "1").param("step", "1"))
                 .andExpect(redirectedUrl("/picker/rounds/" + id))
                 .andExpect(flash().attribute("error", "That step was already confirmed. This is the next one."));
+    }
+
+    @Test
+    void scanningTheRightLocationShowsWhereToPutTheItems() throws Exception {
+        RoundSnapshot round = rounds.start(2, 6);
+        long id = round.round().id();
+        String page = "/picker/rounds/" + id;
+
+        mvc.perform(post(page + "/scans").param("version", "1").param("step", "1").param("code", "8720000000001"))
+                .andExpect(redirectedUrl(page))
+                .andExpect(flash().attribute("error",
+                        "Scan location " + location(round) + ", not 8720000000001"));
+        mvc.perform(post(page + "/scans").param("version", "1").param("step", "1")
+                        .param("code", location(round).toLowerCase()))
+                .andExpect(redirectedUrl(page + "?version=1&taken=1"));
+        // Without a scanner the location is confirmed by hand.
+        mvc.perform(post(page + "/scans").param("version", "1").param("step", "1"))
+                .andExpect(redirectedUrl(page + "?version=1&taken=1"));
+        mvc.perform(post(page + "/scans").param("version", "1").param("step", "2"))
+                .andExpect(redirectedUrl(page)).andExpect(flash().attributeExists("error"));
+        // A link to another step or plan version asks for the location again.
+        mvc.perform(get(page + "?version=1&taken=2")).andExpect(content().string(containsString("Scan location")));
+        mvc.perform(get(page + "?version=2&taken=1")).andExpect(content().string(containsString("Scan location")));
+    }
+
+    @Test
+    void aTakeIsPlacedAtOnceOrInParts() throws Exception {
+        RoundSnapshot round = rounds.start(1, 3);
+        long id = round.round().id();
+        String page = "/picker/rounds/" + id;
+        int take = round.plan().nextTake().size();
+        assertThat(take).isGreaterThan(2);
+
+        mvc.perform(post(page + "/picks").param("version", "1").param("step", "1").param("count", "" + (take + 1)))
+                .andExpect(redirectedUrl(page)).andExpect(flash().attributeExists("error"));
+        // Part of it: the rest is still at hand, so there is no new scan.
+        mvc.perform(post(page + "/picks").param("version", "1").param("step", "1").param("count", "2"))
+                .andExpect(redirectedUrl(page + "?version=1&taken=3"));
+        mvc.perform(get(page + "?version=1&taken=3"))
+                .andExpect(content().string(containsString("Placed " + (take - 2))));
+        mvc.perform(post(page + "/picks").param("version", "1").param("step", "3").param("count", "" + (take - 2)))
+                .andExpect(redirectedUrl(page));
+        assertThat(rounds.get(id).plan().nextStep().orElseThrow().step()).isEqualTo(take + 1);
+    }
+
+    private String location(RoundSnapshot round) {
+        return locations.of(round.plan().nextTake().getFirst().product().sku()).toString();
     }
 
     @Test
@@ -103,16 +158,15 @@ class PickerControllerTest {
                 .andExpect(redirectedUrl("/picker/rounds/" + id))
                 .andExpect(flash().attribute("notice", containsString("RC 2 is closed")));
         mvc.perform(get("/picker/rounds/{id}", id)).andExpect(status().isOk())
-                .andExpect(content().string(containsString("plan v<span>2</span>")))
-                .andExpect(content().string(containsString("Marked full")))
-                .andExpect(content().string(not(containsString("Put in <strong>RC 2</strong>"))));
+                .andExpect(content().string(containsString("plan v2")))
+                .andExpect(content().string(not(containsString("RC 2 is full"))));
 
         mvc.perform(post("/picker/rounds/{id}/picks", id).param("version", "1").param("step", "1"))
                 .andExpect(flash().attribute("error", "The plan changed on another phone. This is the new plan."));
     }
 
     @Test
-    void otherOpenContainersCanBeClosedButNotTheCurrentOneTwice() throws Exception {
+    void everyOpenContainerCanBeClosedTheCurrentOneFirst() throws Exception {
         RoundSnapshot round = rounds.start(3, 9);
         long id = round.round().id();
         int current = round.plan().nextStep().orElseThrow().containerNumber();
@@ -120,10 +174,8 @@ class PickerControllerTest {
         String html = mvc.perform(get("/picker/rounds/{id}", id)).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        String others = html.substring(html.indexOf("Close another container"));
-        org.assertj.core.api.Assertions.assertThat(others)
-                .doesNotContain("RC " + current + " is full")
-                .contains("is full");
+        assertThat(html).contains("RC 1 is full", "RC 2 is full", "RC 3 is full");
+        assertThat(html.indexOf("RC " + current + " is full")).isEqualTo(html.indexOf(" is full") - 4);
     }
 
     @Test
@@ -136,7 +188,7 @@ class PickerControllerTest {
 
         mvc.perform(get("/picker/rounds/{id}", id)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Round complete")))
-                .andExpect(content().string(not(containsString(">Placed<"))));
+                .andExpect(content().string(not(containsString("Scan location"))));
     }
 
     @Test

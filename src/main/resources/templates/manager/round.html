@@ -8,19 +8,11 @@
     <script type="module" th:src="@{/js/rc-viewer.js}" defer></script>
 </head>
 <body>
-<header th:replace="~{fragments/layout :: bar('Manager')}"></header>
+<header th:replace="~{fragments/layout :: round-bar(${page.orderId()},
+        ${(page.completed() ? 'completed' : 'in progress') + (page.simulated() ? ' · simulated' : '')},
+        ${page.stepsDone()}, ${page.stepsTotal()}, @{/manager}, ~{manager/round :: menu})}"></header>
 <main id="main" class="wide">
-    <p><a th:href="@{/manager}">← All rounds</a></p>
-    <div class="round-head">
-        <div>
-            <h1 th:text="${page.orderId()}">ORD-2RC-7</h1>
-            <p class="muted">
-                Round <span th:text="${page.roundId()}">1</span>
-                · <span th:text="${page.completed()} ? 'completed' : 'in progress'">in progress</span>
-                <span class="badge" th:if="${page.simulated()}">Simulated</span>
-            </p>
-        </div>
-    </div>
+    <h1 class="visually-hidden" th:text="${page.orderId()}">ORD-2RC-7</h1>
 
     <nav class="versions" aria-label="Plan versions" th:if="${page.latestVersion() > 1}">
         <span class="muted">Plan</span>
@@ -39,7 +31,8 @@
                    th:attr="aria-current=${rc.number() == page.selected()} ? 'page' : null">
                     <strong th:text="'RC ' + ${rc.number()}">RC 1</strong>
                     <span th:text="${rc.units()} + ' items'">12 items</span>
-                    <span th:text="${rc.fillPercent()} + '% · ' + ${rc.load()}">68% · 120.0 kg</span>
+                    <span th:text="${rc.fillPercent()} + '% full'">68% full</span>
+                    <span th:text="${rc.load()}">120.0 kg</span>
                     <small th:text="${rc.state()}">Open</small>
                 </a>
             </li>
@@ -54,7 +47,7 @@
                 <h2>Nothing planned</h2>
                 <p class="muted">No items go into this container in plan v<span th:text="${page.version()}">2</span>.</p>
             </div>
-            <div class="viewer" hidden th:if="${!page.steps().isEmpty()}" th:data-scene="${scene}"
+            <div class="viewer" hidden data-max-height="0.6" th:if="${!page.steps().isEmpty()}" th:data-scene="${scene}"
                  th:data-label="|Roll container ${page.selected()} in 3D, stacked as planned|">
                 <div th:replace="~{fragments/layout :: views}"></div>
                 <ul th:replace="~{fragments/layout :: legend(false)}"></ul>
@@ -91,7 +84,8 @@
                         <span class="badge" th:if="${s.turned()}">Turned 90°</span>
                         <br><small class="muted" th:text="${s.spot()} + ', ' + ${s.level()} + ' · ' + ${s.size()} + ' · ' + ${s.weight()}">back left, on the floor</small>
                     </span>
-                    <small class="muted" th:text="'step ' + ${s.planStep()}">step 4</small>
+                    <small class="muted from"><b th:text="${s.location()}">A-23 3-3</b>
+                        <br><span th:text="'step ' + ${s.planStep()}">step 4</span></small>
                 </li>
             </ol>
         </section>
@@ -103,5 +97,10 @@
         <ul><li th:each="u : ${page.unplaced()}" th:text="${u}">Bread crate</li></ul>
     </section>
 </main>
+<template>
+    <div th:fragment="menu" class="menu-items">
+        <a th:href="@{/picker/rounds/{id}(id=${page.roundId()})}">Picker view</a>
+    </div>
+</template>
 </body>
 </html>

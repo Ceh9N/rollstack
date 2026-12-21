@@ -2,7 +2,8 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head('Close RC ' + ${container.number()})}"></head>
 <body>
-<header th:replace="~{fragments/layout :: bar('Picker')}"></header>
+<header th:replace="~{fragments/layout :: round-bar(${page.orderId()}, ${'plan v' + page.version() + (page.simulated() ? ' · simulated' : '')},
+        ${page.stepsDone()}, ${page.stepsTotal()}, @{/picker}, ~{picker/menu :: menu})}"></header>
 <main id="main">
     <section class="card">
         <h1 th:text="'Is RC ' + ${container.number()} + ' full?'">Is RC 2 full?</h1>

@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="menu" class="menu-items">
+    <a th:each="rc : ${page.openContainers()}" th:unless="${page.completed()}"
+       th:href="@{/picker/rounds/{id}/containers/{n}/full(id=${page.roundId()},n=${rc.number()})}"
+       th:text="'RC ' + ${rc.number()} + ' is full'">RC 1 is full</a>
+    <a th:href="@{/manager/rounds/{id}(id=${page.roundId()})}">Manager view</a>
+</div>
+</body>
+</html>

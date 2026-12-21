@@ -127,12 +127,25 @@ legend { font-weight: 600; margin-bottom: var(--s2); }
 .rounds a > span:last-child { text-align: right; }
 
 /* Round header and containers */
-.round-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); }
-.progress { font-size: 1.5rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
-progress { width: 100%; height: 0.5rem; accent-color: var(--primary); }
+.round-bar { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+.round-bar progress { display: block; width: 100%; height: 0.75rem; border: 0; appearance: none; background: var(--quiet); }
+.round-bar progress::-webkit-progress-bar { background: var(--quiet); }
+.round-bar progress::-webkit-progress-value { background: var(--primary); }
+.round-bar progress::-moz-progress-bar { background: var(--primary); }
+.round-bar-row { display: flex; align-items: center; max-width: 72rem; margin: 0 auto; min-height: 3.25rem; padding: 0 var(--s1); }
+.round-bar p { flex: 1; min-width: 0; margin: 0; line-height: 1.3; }
+.round-bar p > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.round-bar p > span { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.round-bar p > span b { color: var(--ink); }
+.icon { display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; font-size: 1.5rem; color: var(--ink); text-decoration: none; cursor: pointer; list-style: none; border-radius: var(--radius-small); }
+.icon::-webkit-details-marker { display: none; }
+.menu { position: relative; }
+.menu-items { position: absolute; right: 0; top: 100%; min-width: 12rem; background: var(--card); border: 1px solid var(--control); border-radius: var(--radius-small); box-shadow: 0 8px 24px rgba(27, 38, 49, 0.2); overflow: hidden; }
+.menu-items a { display: flex; align-items: center; min-height: 3rem; padding: 0 var(--s4); color: var(--ink); text-decoration: none; font-weight: 600; border-bottom: 1px solid var(--line); }
+.menu-items a:last-child { border-bottom: 0; }
 
-.containers { list-style: none; padding: 0; margin: var(--s3) 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: var(--s2); }
-.rc { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--card); font-variant-numeric: tabular-nums; }
+.containers { list-style: none; padding: 0; margin: var(--s3) 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(4.5rem, 1fr)); gap: var(--s2); }
+.rc { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.1rem; padding: var(--s2); border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--card); font-variant-numeric: tabular-nums; }
 .rc.closed { background: var(--quiet); color: var(--muted); }
 .rc.active { border: 3px solid var(--target-strong); background: var(--target-tint); padding: calc(var(--s2) - 2px); }
 .rc small { color: var(--muted); }
@@ -141,14 +154,40 @@ a.rc span { font-size: 0.85rem; }
 a.rc:hover { border-color: var(--control); }
 a.rc.active:hover { border-color: var(--target-strong); }
 
-/* The current step */
-.step-no { color: var(--muted); font-weight: 600; }
-.target-rc { font-size: 1.75rem; line-height: 1.2; margin: var(--s1) 0; }
-.target-rc strong { color: var(--target-ink); background: var(--target-tint); padding: 0 var(--s1); border-radius: 0.3rem; }
-.step h2 { font-size: 1.3rem; margin: var(--s1) 0; }
-.flags { display: flex; gap: var(--s1); flex-wrap: wrap; }
-.flags:empty { display: none; }
-.where { font-size: 1.15rem; margin-top: var(--s3); }
+/* Scanner screens: fill a small handheld display, with the action at the thumb. */
+.scanner { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; background: var(--card); }
+.scanner main { flex: 1; display: flex; flex-direction: column; width: 100%; padding-bottom: 0; }
+.scanner h1 { font-size: 1.35rem; }
+.scanner p { margin: var(--s1) 0; }
+.foot { position: sticky; bottom: 0; z-index: 4; margin: auto calc(-1 * var(--s4)) 0; padding: var(--s2) var(--s4) var(--s3); background: var(--card); }
+.foot button, .foot .button { display: flex; align-items: center; justify-content: center; min-height: 3.5rem; margin: 0; }
+.foot .flash { margin: 0 calc(-1 * var(--s4)) var(--s2); border: 0; border-radius: 0; }
+.foot .flash.error { background: var(--warn); color: #fff; font-size: 1.1rem; }
+.foot .flash.error::before { content: "!" / ""; display: inline-block; width: 1.6em; margin-right: var(--s2); border: 2px solid; border-radius: 50%; text-align: center; line-height: 1.4; }
+.actions { display: grid; grid-template-columns: 2fr 3fr; gap: var(--s2); }
+.actions .primary { font-size: 1.2rem; }
+
+/* Where to take it and how many: the two things read at arm's length. */
+.take { flex: 1; display: flex; flex-direction: column; text-align: center; }
+.pick-line { display: grid; grid-template-columns: 1fr auto; gap: var(--s2); margin-bottom: var(--s2); }
+.pick-line p { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--radius-small); background: var(--quiet); }
+.pick-line p:last-child { min-width: 5rem; background: var(--target-tint); }
+.pick-line small { display: block; color: var(--muted); font-weight: 600; }
+.pick-line strong { display: block; font-size: clamp(2rem, 11.5vw, 3.5rem); line-height: 1.15; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pick-line .count { color: var(--target-ink); }
+.take .flags { margin: 0; }
+.next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan { margin: auto 0; padding: var(--s3) 0; }
+.scan label { display: block; font-size: 1.15rem; }
+.scan img { display: block; margin: 0 auto var(--s2); }
+.scan input[type="text"] { width: 14rem; max-width: 100%; height: var(--tap); margin-top: var(--s2); font: inherit; font-weight: 600; text-align: center; border: 1px solid var(--control); border-radius: var(--radius-small); }
+
+/* Where to put it */
+.place h1 { margin: 0; font-size: 1.6rem; }
+.place h1 strong { color: var(--target-ink); background: var(--target-tint); padding: 0 var(--s1); border-radius: 0.3rem; }
+.spots { list-style: none; margin: var(--s1) 0; padding: 0; }
+.fewer { margin: var(--s2) 0; }
+.fewer summary { display: flex; align-items: center; min-height: var(--tap); font-weight: 600; cursor: pointer; }
 
 /* Drawings, shown without WebGL */
 .views { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: end; margin-top: var(--s3); }
@@ -178,10 +217,6 @@ svg .target-outline { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-
 .show-plan { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); }
 .show-plan input { width: 1.25rem; height: 1.25rem; accent-color: var(--primary); }
 
-/* Upcoming steps */
-.upcoming { list-style: none; padding: 0; margin: 0; }
-.upcoming li { display: grid; grid-template-columns: 2rem 1fr auto; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
-
 /* Manager */
 .versions { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; margin: var(--s2) 0; }
 .chip { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s4); border: 1px solid var(--control); border-radius: 1.5rem; background: var(--card); color: var(--ink); text-decoration: none; font-weight: 600; }
@@ -196,6 +231,7 @@ svg .target-outline { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-
 .step-caption { min-height: 2.9em; }
 .plan-steps { list-style: none; padding: 0; margin: 0; max-height: 40rem; overflow-y: auto; }
 .plan-steps li { display: grid; grid-template-columns: 2rem 1fr auto; gap: var(--s2); padding: var(--s2); border-bottom: 1px solid var(--line); cursor: pointer; border-radius: 0.3rem; }
+.plan-steps .from { text-align: right; white-space: nowrap; }
 .plan-steps li:hover { background: var(--paper); }
 .plan-steps li .n { font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .plan-steps li.current { background: var(--target-tint); box-shadow: inset 3px 0 0 var(--target-strong); }
@@ -203,6 +239,9 @@ svg .target-outline { fill: none; stroke: var(--ink); stroke-width: 3px; stroke-
 @media (max-width: 26rem) {
     .bar { padding: var(--s1) var(--s3); gap: var(--s1); }
     .tag { display: none; }
+    .rc { padding: var(--s1); }
+    .rc.active { padding: calc(var(--s1) - 2px); }
+    a.rc span, .rc small { font-size: 0.75rem; }
     .switch a { padding: 0 var(--s2); }
 }
 

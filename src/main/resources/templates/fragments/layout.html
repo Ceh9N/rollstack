@@ -21,6 +21,21 @@
         <a th:href="@{/manager}" th:attr="aria-current=${role == 'Manager'} ? 'page' : null">Manager</a>
     </nav>
 </header>
+<!-- Round screens: progress of the whole round, then back, title and a menu for rarer actions. -->
+<header th:fragment="round-bar(title, detail, done, total, back, menu)" class="round-bar">
+    <a class="skip" href="#main">Skip to content</a>
+    <progress th:max="${total}" th:value="${done}"
+              th:attr="aria-label='Picked ' + ${done} + ' of ' + ${total}"></progress>
+    <div class="round-bar-row">
+        <a class="icon" th:href="${back}" aria-label="All rounds">←</a>
+        <p><strong th:text="${title}">ORD-2RC-7</strong>
+            <span><b th:text="${done} + ' / ' + ${total}">3 / 33</b> · <span th:text="${detail}">plan v1</span></span></p>
+        <details class="menu">
+            <summary class="icon" aria-label="More">⋮</summary>
+            <div th:replace="${menu}"></div>
+        </details>
+    </div>
+</header>
 <ul th:fragment="legend(planned)" class="legend" aria-label="Colours">
     <li><span class="swatch target"></span>This item</li>
     <li><span class="swatch placed"></span>Other items</li>

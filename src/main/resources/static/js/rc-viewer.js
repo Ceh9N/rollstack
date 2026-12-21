@@ -112,9 +112,10 @@ export function mount(element) {
         stepThrough(stepper, meshes, scene.blocks);
     }
 
+    const maxHeight = Number(element.dataset.maxHeight || 0.6); // Share of the screen's height.
     const resize = () => {
         const width = element.clientWidth;
-        const height = Math.round(Math.min(width * 1.1, window.innerHeight * 0.6));
+        const height = Math.round(Math.min(width * 1.1, window.innerHeight * maxHeight));
         renderer.setSize(width, height, false);
         canvas.style.width = width + 'px';
         canvas.style.height = height + 'px';
