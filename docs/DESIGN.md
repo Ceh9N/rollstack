@@ -8,14 +8,15 @@ property there.
 
 | Screen | Person | Device | What matters |
 | --- | --- | --- | --- |
-| Picker | Order picker in a warehouse | Phone, one hand, maybe gloves | The next item and where it goes, readable at arm's length; big buttons |
+| Picker | Order picker in a warehouse | Handheld scanner (360 × 640) or phone, one hand, maybe gloves | The location and how many to take, readable at arm's length; big buttons |
 | Manager | Shift lead or planner | Desktop, sometimes a phone | Any container of any round, as planned, step by step |
 
 ## Principles
 
-1. **One thing per screen.** The picker screen leads with the container, the
-   item and the spot, in that order. Everything else comes below.
-2. **Amber means "here".** The target container, the item to place and the
+1. **One thing per screen.** First where to take it and how many, then where to
+   put it. Rarer actions are in the ⋮ menu. The main action stays at the bottom,
+   under the thumb.
+2. **Amber means "here".** The quantity to take, the target container, the item to place and the
    current step are the only amber things on a screen. Green confirms, red
    warns, and everything else stays neutral.
 3. **Colour is never the only signal.** States also have words ("Marked full",
@@ -76,6 +77,9 @@ tile so it works as the favicon and app icon, and it stays readable at
 | Component | Class | Notes |
 | --- | --- | --- |
 | Top bar | `.bar` | Logo, role tag, Picker/Manager switch, skip link |
+| Round bar | `.round-bar` | One solid green bar for the whole round, not split by container; back, title, count, ⋮ menu |
+| Pick line | `.pick-line` | Location and quantity, 32–56 px |
+| Action bar | `.foot` | Sticks to the bottom; the red error strip sits on it |
 | Card | `.card`, `.warn-card`, `.empty` | `.empty` centres an illustration, a title and one action |
 | Button | `button`, `.button`, `.primary`, `.big`, `.small` | Full width on phones unless `.small` |
 | Choice | `.choices` | Radio buttons styled as large tiles |
@@ -91,7 +95,8 @@ tile so it works as the favicon and app icon, and it stays readable at
 | Screen | States |
 | --- | --- |
 | Picker home | Start form; rounds in progress and completed; **empty**: no rounds yet; invalid input message |
-| Picker round | Next item with 3D view; plan changed on another phone (notice); round complete; items that did not fit |
+| Take | Location, quantity, scan field; wrong location (red strip); plan changed on another phone; round complete; items that did not fit |
+| Place | Container, spots, 3D view; placed all, or fewer |
 | Close container | Confirmation, with how many items move; already closed |
 | Manager home | Rounds list; **empty**: no rounds yet, with a link to start one |
 | Manager round | Versions, container tabs, 3D stepper, stacking order; **empty**: nothing planned for this container; items that did not fit |

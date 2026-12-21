@@ -1,15 +1,16 @@
 # RollStack
 
 RollStack plans how to stack an order into roll containers (RCs) and guides
-the order picker through it, item by item.
+the order picker through it, stop by stop.
 
 A picker follows the plan on a phone; a manager sees any container of any
 round in 3D. Built with Java 25, Spring Boot 4, PostgreSQL and Three.js, and
 runs on Docker and Kubernetes. All data is synthetic.
 
 <p>
-  <img src="docs/screenshots/picker-step.png" width="260" alt="Picker screen: put Beans 12 cans in RC 4, front, middle, on Beans 12 cans, at 230 mm, with a 3D view of the container and the item in orange">
-  <img src="docs/screenshots/manager-phone.png" width="260" alt="Manager screen on a phone: RC 2 of a round in 3D, stacked up to item 6 of 26, with a slider">
+  <img src="docs/screenshots/picker-take.png" width="230" alt="Picker screen on a handheld scanner: a green bar for the whole round, location D-07 2-1, take 3 fresh tomatoes crates, scan the location to confirm">
+  <img src="docs/screenshots/picker-step.png" width="230" alt="Next screen: put 3 in RC 3, middle right, with a 3D view of the container and the three crates in orange">
+  <img src="docs/screenshots/manager-phone.png" width="230" alt="Manager screen on a phone: the same green progress bar, plan versions, four container tabs and RC 3 in 3D">
 </p>
 
 ![Manager screen on a desktop: plan versions, four container tabs, the chosen container in 3D and its stacking order](docs/screenshots/manager-round.png)
@@ -19,16 +20,17 @@ runs on Docker and Kubernetes. All data is synthetic.
 - **Plans** an order into 1 to 4 roll containers. Every unit rests on at
   least 75% support, stays within the weight limits of what is under it, and
   is picked bottom up.
-- **Guides the picker** item by item: which container, where in it in words
-  ("back left, on Kitchen roll 8 rolls, at 260 mm"), and a 3D view.
+- **Guides the picker** on a handheld scanner: the location and how many to
+  take ("A-23 3-3", "24"), then which container and where in it, in words and
+  in 3D.
 - **Plans again** when the picker marks a container full. Units already in
   place stay; the rest move to the open containers.
 - **Shows the manager** any container of any plan version in 3D, stacked item
   by item.
 
-| Picker: close a container | Picker: round complete |
-| --- | --- |
-| ![Confirmation: is RC 3 full? 16 items still planned for it will be planned again](docs/screenshots/picker-close-rc.png) | ![Round complete: 59 items picked into 2 containers](docs/screenshots/picker-done.png) |
+| Picker: wrong location scanned | Picker: close a container | Picker: round complete |
+| --- | --- | --- |
+| ![Error strip: scan location D-07 2-1, not 8720000000001](docs/screenshots/picker-scan-error.png) | ![Confirmation: is RC 3 full? 8 items still planned for it will be planned again](docs/screenshots/picker-close-rc.png) | ![Round complete: 59 items picked into 2 containers](docs/screenshots/picker-done.png) |
 
 ## Stacking rules
 
@@ -79,8 +81,11 @@ rule to 50% or lifting every load limit changes the fill by about one point.
 carries 33 kg more than the lightest on average, against 69 kg before columns
 were moved and swapped.
 
-The picking sequence follows the plan from the bottom up, so a unit's support
-is always in the container before the unit itself.
+The picking sequence brings units of one product together, so the picker takes
+several at a location. Within a container, a unit always comes after everything
+below it, and after units behind it that start at the same height or lower. On
+20 test orders, 1460 units take 636 stops, against 1389 when picked layer by
+layer. The sequence does not shorten the walk between locations.
 
 When the picker marks a container as full, the engine plans again. Units
 already in containers stay where they are. Two plans are compared, and the one
@@ -110,6 +115,9 @@ measured data:
 | Minimum support under a unit | 75% of its base |
 | Load limits | Eggs, yogurt 4 kg · bread crate 7 kg · tomato crate 10 kg · crisps 1.5 kg · other cases none |
 
+Storage locations are invented too. "A-23 3-3" is aisle A, bay 23, shelf 3,
+place 3. Each product has one location with unlimited stock.
+
 Products come from a synthetic catalogue of 24 grocery cases with invented,
 plausible sizes, weights and load limits. Orders are generated from it for
 1, 2, 3 or 4 containers. Units are added until no more fit, so the order needs
@@ -128,23 +136,27 @@ valid plan.
 
 ## Picker screens
 
-Open `/picker` on a phone. The picker chooses 1 to 4 roll containers and
-starts a round. For every item the screen shows:
+Made for a handheld scanner with a small screen (360 x 640), and usable on any
+phone. Open `/picker`, choose 1 to 4 roll containers and start a round. A solid
+green bar at the top shows progress through the whole round. Each stop has two
+screens:
 
-- which container it goes into, with that container highlighted;
-- the product, its size and weight, and whether it is fragile or turned;
-- where it goes in words, such as "back left, on Water 6 x 1.5 L, at 320 mm";
-- a 3D view of the container (Three.js) with the items already in it and the
-  new one in orange. Drag to turn, pinch to zoom; an arrow marks the picker's
-  side. A switch shows the rest of the container's plan as ghost boxes.
-  Without WebGL or JavaScript, a front and a top drawing are shown instead.
+1. **Take.** The location and how many to take, in the largest type, then the
+   product. Scan the location to go on. A wrong code shows a red strip, such as
+   "Scan location A-23 3-3, not 8720000000001". Scanners that type like a
+   keyboard and end with Enter work without setup. **Confirm without scanning**
+   does the same by hand.
+2. **Place.** The container, the spots in words, and a 3D view (Three.js) with
+   the new items in orange. Drag to turn, pinch to zoom; an arrow marks the
+   picker's side. A switch shows the rest of the plan as ghost boxes. Without
+   WebGL or JavaScript, a front and a top drawing are shown instead.
 
-**Placed** confirms the item and moves to the next one. **RC 2 is full**
-asks for confirmation, closes that container and shows the new plan. Items
-that fit in no open container are listed under **Did not fit**. Every action
-redirects back to the round, so reloading never confirms an item twice, and
-the screens work without JavaScript. If the plan changed on another phone, the
-screen says so and shows the new plan.
+**Placed 3** confirms all of them. **Placed fewer?** confirms some, and the rest
+stay on the screen without a new scan. **RC 2 full** asks for confirmation,
+closes that container and shows the new plan; the ⋮ menu does the same for the
+other containers. Items that fit in no open container are listed under **Did
+not fit**. Reloading never confirms an item twice, and the screens work without
+JavaScript. If the plan changed on another phone, the screen says so.
 
 ## Manager screen
 
@@ -152,11 +164,12 @@ Open `/manager` to list recent rounds. A round page shows:
 
 - each plan version of the round, with why it was made, such as "Planned
   again after RC 2 was marked full"; older versions stay viewable;
+- the same green progress bar as the picker's, for the chosen plan version;
 - a tab per container with its item count, volume filled, load and state;
 - the chosen container in 3D, stacked as planned. A slider, or the arrow
   buttons, stacks it item by item with the current item in orange and
   describes where it goes;
-- the stacking order as a list, with picked items marked. Clicking a row
+- the stacking order as a list, with locations and picked items marked. Clicking a row
   moves the slider to it;
 - items that fit in no container in that version.
 
@@ -186,7 +199,7 @@ changed. The rounds use fixed seeds, so they are the same on every install:
 | Order | State |
 | --- | --- |
 | ORD-2RC-7 | Completed |
-| ORD-4RC-56205 | 20 items picked; RC 2 marked full and planned again (plan v2) |
+| ORD-4RC-56205 | 45 items picked; RC 2 marked full and planned again (plan v2) |
 | ORD-3RC-42 | A third picked |
 | ORD-1RC-3 | Just started |
 
@@ -206,14 +219,15 @@ rounds. A manager link can open the stepper at an item, for example
 - Loads are even only when there is room to move columns. Full containers leave
   little: in the first plan of the demo round ORD-4RC-56205, RC 4 carries
   185 kg and RC 2 51 kg.
+- The scan flow was tested with typed codes, not with a real scanner.
 - Planning again after a container is closed fits fewer units than a fresh
   plan, because units already in place cannot move.
 
 ## Picking rounds
 
 A round is one generated order picked into 1 to 4 containers. The picker
-follows the plan step by step, bottom-up, and confirms each unit. Steps must
-be confirmed in order.
+follows the plan in order and confirms the units of each stop, all at once or in
+parts.
 
 When the picker marks a container as full, it is closed. Units already picked
 stay where they are, and the rest are planned again into the open containers.
@@ -255,8 +269,9 @@ http://localhost:8080/picker. To start with demo rounds:
 
 ```bash
 ./mvnw spring-boot:test-run -Dspring-boot.run.arguments=--rollstack.demo.enabled=true
-``` To use
-your own database, run `./mvnw spring-boot:run` with `SPRING_DATASOURCE_URL`,
+```
+
+To use your own database, run `./mvnw spring-boot:run` with `SPRING_DATASOURCE_URL`,
 `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` set. Flyway
 creates the tables on startup.
 
@@ -291,7 +306,8 @@ turning, fragile units, units that do not fit, the bottom-up sequence and
 planning again after a container is closed. The round tests cover picking
 in order, stale plan versions, marking containers full, units that fit
 nowhere, append-only history and two phones picking the same step at once.
-The picker screen tests follow a round from start to finish through the
+`PickSequenceTest` checks that every unit stays reachable and counts the stops.
+The picker screen tests cover scanning, placing part of a take, and follow a round from start to finish through the
 pages, including a reload after a pick and a plan changed on another phone.
 `DemoRoundsTest` checks the demo rounds and that a database with rounds is
 left alone. `ErrorPageTest` runs a real server and checks that unknown addresses get the
@@ -310,6 +326,7 @@ src/main/java/dev/rollstack/
   picker/    Picker phone screens (Thymeleaf)
   manager/   Manager screens: rounds, plan versions, any container in 3D
   view/      Shared by both: 3D scenes, position words, labels
+  stock/     Storage locations of the synthetic products
   demo/      Demo rounds for an empty database
   web/       Demo and rounds API
 src/main/resources/db/migration/   Flyway migrations
